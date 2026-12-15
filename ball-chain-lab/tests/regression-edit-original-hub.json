@@ -1,0 +1,17 @@
+{
+  "entry": "regression-edit",
+  "params": {
+    "start_with_hub": true
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "passed": true,
+        "pockets": 20
+      }
+    },
+    "model": {
+      "body_count": 1
+    }
+  }
+}

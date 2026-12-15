@@ -95,7 +95,7 @@ fn calculate(v:&Value)->Result<Spec,PluginError>{
     let allowed:Vec<Value>=candidates.iter().filter(|x|x.2&&fits(rule,x.1,target)).take(8).map(|x|json!({"pockets":x.0,"diameter":x.1})).collect();
     let alternatives:Vec<Value>=candidates.iter().filter(|x|x.2).take(5).map(|x|json!({"pockets":x.0,"diameter":x.1,"pitch_diameter":2.0*radius(p,x.0),"delta":x.1-target,"meets_rule":fits(rule,x.1,target)})).collect();
     let name=string(v,"body_name","BallChainWheel")?.to_string();if name.trim().is_empty(){return Err(invalid("body_name","Name must not be empty"));}
-    let report=json!({"shaft_profile":profile,"flat_span":flat_span,"set_screw_pilot":screw,"screw_d":screw_d,"preset":preset,"units":"mm","pockets":n,"ball_radial_diameter":d,"ball_tangential_length":a,"pitch":p,"cord_diameter":c,"radial_clearance":t,"wheel_width":w,"shaft_diameter":shaft,"shaft_diametral_allowance":fit,"pitch_radius":r,"pitch_diameter":2.0*r,"target_delta":size-target,"diameter_basis":basis,"requested_diameter":target,"selected_diameter":size,"wheel_outside_diameter":2.0*r,"minimum_feasible_diameter":min_size,"maximum_feasible_diameter":max_size,"alternatives":alternatives,"allowed_options":allowed,"oval":oval,"can_generate":bad.is_empty()&&!oval,"verdict":if !bad.is_empty(){"Not feasible"}else if oval{"Sizing only"}else if !warn.is_empty(){"Feasible with cautions"}else{"Geometrically feasible"},"target_possible":possible,"angle_degrees":360.0/n as f64,"chain_advance_per_revolution":advance,"pocket_radial_diameter":d+2.0*t,"pocket_tangential_diameter":a+2.0*t,"guide_envelope_diameter":2.0*r+d.max(a)+2.0*t+2.0*g,"ball_envelope_diameter":2.0*r+d.max(a),"pocket_bridge_estimate":bridge,"chord_sagitta":h,"cord_groove_min_width":groove,"cord_groove_min_depth_below_pitch_radius":depth,"estimated_wall_to_shaft":wall,"travel_per_full_step":advance/steps as f64,"travel_per_microstep":advance/(steps*micro) as f64,"motor_microsteps_for_travel":(travel/advance*(steps*micro) as f64).round(),"motor_revolutions_for_travel":travel/advance,"warnings":warn,"errors":bad,"cad_validated":false});
+    let report=json!({"shaft_profile":profile,"flat_span":flat_span,"set_screw_pilot":screw,"screw_d":screw_d,"hub_extension":hub_h,"hub_diameter":hub_d,"preset":preset,"units":"mm","pockets":n,"ball_radial_diameter":d,"ball_tangential_length":a,"pitch":p,"cord_diameter":c,"radial_clearance":t,"wheel_width":w,"shaft_diameter":shaft,"shaft_diametral_allowance":fit,"pitch_radius":r,"pitch_diameter":2.0*r,"target_delta":size-target,"diameter_basis":basis,"requested_diameter":target,"selected_diameter":size,"wheel_outside_diameter":2.0*r,"minimum_feasible_diameter":min_size,"maximum_feasible_diameter":max_size,"alternatives":alternatives,"allowed_options":allowed,"oval":oval,"can_generate":bad.is_empty()&&!oval,"verdict":if !bad.is_empty(){"Not feasible"}else if oval{"Sizing only"}else if !warn.is_empty(){"Feasible with cautions"}else{"Geometrically feasible"},"target_possible":possible,"angle_degrees":360.0/n as f64,"chain_advance_per_revolution":advance,"pocket_radial_diameter":d+2.0*t,"pocket_tangential_diameter":a+2.0*t,"guide_envelope_diameter":2.0*r+d.max(a)+2.0*t+2.0*g,"ball_envelope_diameter":2.0*r+d.max(a),"pocket_bridge_estimate":bridge,"chord_sagitta":h,"cord_groove_min_width":groove,"cord_groove_min_depth_below_pitch_radius":depth,"estimated_wall_to_shaft":wall,"travel_per_full_step":advance/steps as f64,"travel_per_microstep":advance/(steps*micro) as f64,"motor_microsteps_for_travel":(travel/advance*(steps*micro) as f64).round(),"motor_revolutions_for_travel":travel/advance,"warnings":warn,"errors":bad,"cad_validated":false});
     Ok(Spec{d,t,w,shaft,fit,n,r,hub_d,hub_h,name,profile,flat_span,screw,screw_d,report,bad})
 }
 fn reply(id:&str,args:Value)->Result<Value,PluginError>{
@@ -132,10 +132,55 @@ fn feature_ids(doc:&Value)->Result<Vec<Value>,PluginError>{rows(doc)?.iter().map
 fn body_exists(doc:&Value,name:&str)->bool{doc["bodies"].as_array().is_some_and(|xs|xs.iter().any(|x|x.as_str()==Some(name)||x["name"].as_str()==Some(name)))}
 fn has_error(row:&Value)->bool{row.get("error").is_some_and(|e|!e.is_null()&&e!=false&&e.as_str()!=Some(""))}
 fn verify_features(before:&Value,after:&Value,owned:&[Value])->Result<(),PluginError>{
+    verify_feature_states(before,after,owned,&[])
+}
+fn verify_feature_states(before:&Value,after:&Value,owned:&[Value],disabled:&[Value])->Result<(),PluginError>{
     let rr=rows(after)?;
-    for id in owned {let f=rr.iter().find(|f|f["id"]==*id).ok_or_else(||invalid("timeline","A wheel feature is missing."))?;if has_error(f)||f["suppressed"]==true||f["rolled_back"]==true{return Err(invalid("geometry",format!("Feature is not valid or active: {}",f["name"])));}}
-    for f in rr.iter().filter(|f|has_error(f)){if !rows(before)?.iter().any(|old|old["id"]==f["id"]&&old["error"]==f["error"]){return Err(invalid("geometry",format!("A feature failed to rebuild: {}",f["name"])));}}
+    for id in owned {
+        let f=rr.iter().find(|f|f["id"]==*id).ok_or_else(||invalid("timeline","A wheel feature is missing."))?;
+        let expected_disabled=disabled.contains(id);
+        if f["rolled_back"]==true || (f["suppressed"]==true)!=expected_disabled || (!expected_disabled && has_error(f)) {
+            return Err(invalid("geometry",format!("Feature is not in its expected state: {}",f["name"])));
+        }
+    }
+    for f in rr.iter().filter(|f|has_error(f)&&f["suppressed"]!=true){if !rows(before)?.iter().any(|old|old["id"]==f["id"]&&old["error"]==f["error"]){return Err(invalid("geometry",format!("A feature failed to rebuild: {}",f["name"])));}}
     Ok(())
+}
+// Names are scoped to the stored wheel's feature IDs. A suppressed hub is retained
+// in history and is never confused with a hub belonging to another wheel.
+fn hub_features(doc:&Value,owned:&[Value],name:&str)->Result<Vec<Value>,PluginError>{
+    let legacy=format!("{name}-Hub");
+    let profile=format!("{name}-Hub-profile");
+    let extension=format!("{name}-Hub extension");
+    let mut ids=Vec::new();
+    let mut has_legacy=false; let mut has_profile=false; let mut has_extension=false;
+    for f in rows(doc)? {
+        if !owned.contains(&f["id"]) {continue;}
+        match f["name"].as_str(){
+            Some(n) if n==legacy.as_str()=>{if has_legacy{return Err(invalid("hub_h","Duplicate hub feature."));}has_legacy=true;ids.push(f["id"].clone());},
+            Some(n) if n==profile.as_str()=>{if has_profile{return Err(invalid("hub_h","Duplicate hub profile."));}has_profile=true;ids.push(f["id"].clone());},
+            Some(n) if n==extension.as_str()=>{if has_extension{return Err(invalid("hub_h","Duplicate hub extension."));}has_extension=true;ids.push(f["id"].clone());},
+            _=>{}
+        }
+    }
+    if (has_profile!=has_extension)||(has_legacy&&(has_profile||has_extension)){return Err(invalid("hub_h","The recorded hub feature set is incomplete or ambiguous."));}
+    Ok(ids)
+}
+fn can_toggle_hub(old:&Spec,new:&Spec)->bool {
+    old.profile=="round" && new.profile=="round" && !old.screw && !new.screw
+}
+fn require_trailing_wheel(doc:&Value,owned:&[Value])->Result<(),PluginError>{
+    let rr=rows(doc)?;
+    let first=rr.iter().position(|f|owned.contains(&f["id"])).ok_or_else(||invalid("timeline","The wheel history is missing."))?;
+    if rr.iter().any(|f|f["rolled_back"]==true) || rr[first..].iter().any(|f|!owned.contains(&f["id"])) {
+        return Err(invalid("hub_h","In-place hub changes currently require the selected wheel to be the last uninterrupted feature group, with history at the end. Use Create separate variant if other features follow it."));
+    }
+    Ok(())
+}
+fn same_body_names(before:&Value,after:&Value)->bool{
+    match (before["bodies"].as_array(),after["bodies"].as_array()){
+        (Some(a),Some(b))=>a.len()==b.len()&&a.iter().all(|x|b.contains(x)), _=>false
+    }
 }
 fn param_name(prefix:&str,key:&str)->String{format!("{prefix}_{key}")}
 fn unique_prefix(doc:&Value,name:&str)->String{
@@ -225,7 +270,6 @@ fn generate(s:&Spec,v:&Value)->Result<(String,usize),PluginError>{
     let last=full_config(v,&s.name);user_storage::set("last-wheel",&last.to_string())?;
     control::progress(1.0,"Wheel generated");Ok((name,owned.len()))
 }
-fn topology(s:&Spec)->(&str,bool,bool){(&s.profile,s.hub_h>0.0,s.screw)}
 fn topology_changes(old:&Spec,new:&Spec)->Vec<&'static str>{
     let mut changes=Vec::new();
     if old.profile!=new.profile {changes.push("bore profile");}
@@ -237,34 +281,115 @@ fn edit_action(v:&Value)->Result<&str,PluginError>{
     let action=string(v,"edit_action","update")?;
     if !["update","variant"].contains(&action){return Err(invalid("edit_action","Choose Existing wheel or Create separate variant."));} Ok(action)
 }
+fn add_annular_hub(name:&str,prefix:&str,before:&Value,owned:&mut Vec<Value>,folder:&Value)->Result<Vec<Value>,PluginError>{
+    let p=|k:&str|param_name(prefix,k);
+    let sketch=format!("{name}-Hub-profile");
+    let feature=format!("{name}-Hub extension");
+    if rows(before)?.iter().any(|f|f["name"].as_str()==Some(sketch.as_str())||f["name"].as_str()==Some(feature.as_str())){
+        return Err(invalid("hub_h","A feature already uses the reserved hub name."));
+    }
+    if folder.is_null(){return Err(invalid("timeline","The wheel's feature folder is missing."));}
+    // The annular section starts 0.1 mm inside the wheel to provide a volumetric
+    // overlap for Join. The existing through-bore remains open; no new bore cut.
+    let ids_before=feature_ids(before)?;
+    call("sketch.create",json!({"name":sketch,"plane":{"origin":[0,0,0],"x_dir":[1,0,0],"y_dir":[0,0,1]}}))?;
+    call("sketch.rectangle.two_point",json!({"p0":[format!("{} / 2",p("bore")),format!("{} - 0.1 mm",p("width"))],"p1":[format!("{} / 2",p("hub_d")),format!("{} + {}",p("width"),p("hub_h"))]}))?;
+    call("sketch.finish",json!({}))?;
+    call("solid.revolve",json!({"sketch":sketch,"axis":"Z","angle":360,"operation":"join","targets":[name],"name":feature}))?;
+    let after=inspect()?;
+    let added:Vec<Value>=feature_ids(&after)?.into_iter().filter(|id|!ids_before.contains(id)).collect();
+    if added.len()!=2 || hub_features(&after,&added,name)?.len()!=2 {return Err(invalid("hub_h","The host did not return the expected hub sketch and revolve features."));}
+    verify_features(before,&after,&added)?;
+    call("timeline.move_to_group",json!({"features":added,"group":folder}))?;
+    owned.extend(added.iter().cloned());
+    let grouped=inspect()?;
+    if !grouped["timeline_folders"].as_array().is_some_and(|fs|fs.iter().any(|f|f["id"]==*folder && f["features"].as_array().is_some_and(|ids|owned.iter().all(|id|ids.contains(id))))){
+        return Err(invalid("timeline","The host did not confirm the updated wheel folder."));
+    }
+    Ok(added)
+}
 fn update(s:&Spec,v:&Value)->Result<String,PluginError>{
     check_spec(s)?;
     let name=&s.name;let rec=stored(name)?;let before=inspect()?;
     if !body_exists(&before,name){return Err(invalid("body_name","The saved wheel body no longer exists."));}
-    let owned=rec["feature_ids"].as_array().ok_or_else(||invalid("body_name","Missing wheel feature identities."))?;
-    if owned.is_empty(){return Err(invalid("body_name","Missing wheel feature identities."));}verify_features(&before,&before,owned)?;
+    let mut owned=rec["feature_ids"].as_array().ok_or_else(||invalid("body_name","Missing wheel feature identities."))?.clone();
+    if owned.is_empty(){return Err(invalid("body_name","Missing wheel feature identities."));}
     let old=calculate(&rec["config"])?;
+    let mut hub_ids=hub_features(&before,&owned,name)?;
+    let old_on=old.hub_h>0.0; let new_on=s.hub_h>0.0;
+    if old_on && hub_ids.is_empty(){return Err(invalid("hub_h","The saved hub is enabled but its feature is missing."));}
+    verify_feature_states(&before,&before,&owned,if old_on{&[]}else{&hub_ids})?;
     if edit_action(v)?=="variant" {
-        // Explicit opt-in only; generation allocates a unique body and parameter namespace.
-        // No changes to the existing wheel's geometry or stored settings.
         let (actual,_)=generate(s,v)?;
         return Ok(actual);
     }
-    if topology(&old)!=topology(s){return Err(invalid("edit_action",format!("Structural changes: {}. Select Create separate variant above to keep the original and generate the new design, or restore the original structural options.",topology_changes(&old,s).join(", "))));}
+    let toggle=old_on!=new_on;
+    if old.profile!=s.profile || old.screw!=s.screw || (toggle&&!can_toggle_hub(&old,s)) {
+        return Err(invalid("edit_action",format!("Structural changes: {}. Saved hub {:.2} mm; requested hub {:.2} mm. In-place hub changes currently support round bores without a radial pilot. For other structural changes select Create separate variant.",topology_changes(&old,s).join(", "),old.hub_h,s.hub_h)));
+    }
+    if toggle {require_trailing_wheel(&before,&owned)?;}
     let prefix=rec["prefix"].as_str().ok_or_else(||invalid("body_name","Missing wheel parameter namespace."))?;
+    // Suppress before setting a zero height; restore only after dimensions are set.
+    if toggle&&!new_on {call("timeline.suppress",json!({"features":hub_ids,"suppressed":true}))?;}
     let changes:serde_json::Map<String,Value>=primary(s).into_iter().map(|(key,value,_)|(param_name(prefix,key),json!(value))).collect();
     control::progress(0.3,"Rebuilding wheel parameters");
     call("parameters.change",json!({"changes":changes}))?;
-    let after=inspect()?;verify_features(&before,&after,owned)?;
-    if !body_exists(&after,name){return Err(invalid("geometry","The rebuilt wheel body is missing."));}
-    let mut record=rec;record["config"]=full_config(v,name);record["report"]=s.report.clone();save_record(name,record)?;
+    if toggle&&new_on {
+        control::progress(0.6,"Enabling hub on the existing wheel");
+        if hub_ids.is_empty(){let current=inspect()?;hub_ids=add_annular_hub(name,prefix,&current,&mut owned,&rec["folder_id"])?;}
+        else{call("timeline.suppress",json!({"features":hub_ids,"suppressed":false}))?;}
+    }
+    let after=inspect()?;
+    verify_feature_states(&before,&after,&owned,if new_on{&[]}else{&hub_ids})?;
+    if !body_exists(&after,name)||!same_body_names(&before,&after){return Err(invalid("geometry","The rebuilt wheel body is missing or the set of body names has changed."));}
+    let mut record=rec;record["feature_ids"]=json!(owned);record["config"]=full_config(v,name);record["report"]=s.report.clone();save_record(name,record)?;
     user_storage::set("last-wheel",&full_config(v,name).to_string())?;
     control::progress(1.0,"Wheel updated");Ok(name.clone())
 }
+// Hidden, scratch-design regression entry. Unlike prior negative-only edit tests,
+// this exercises generate -> update -> remove/add -> measure on the actual host.
+fn measure_height(name:&str,expected:f64,diameter:f64)->Result<f64,PluginError>{
+    let m=reply("inspect.measure",json!({"bodies":[name]}))?;
+    let b=m["bodies"].as_array().and_then(|a|a.first()).ok_or_else(||invalid("regression","Host measurement did not return the wheel."))?;
+    if b["closed"]!=true {return Err(invalid("regression","The measured wheel is not a closed solid."));}
+    let min=b["bbox"]["min"][2].as_f64().ok_or_else(||invalid("regression","Missing minimum Z in the wheel bounding box."))?;
+    let max=b["bbox"]["max"][2].as_f64().ok_or_else(||invalid("regression","Missing maximum Z in the wheel bounding box."))?;
+    if ((max-min)-expected).abs()>0.05{return Err(invalid("regression",format!("Expected axial height {:.2} mm, measured {:.2} mm",expected,max-min)));}
+    for axis in 0..2 {
+        let lo=b["bbox"]["min"][axis].as_f64().ok_or_else(||invalid("regression","Missing minimum XY coordinate in the wheel bounding box."))?;
+        let hi=b["bbox"]["max"][axis].as_f64().ok_or_else(||invalid("regression","Missing maximum XY coordinate in the wheel bounding box."))?;
+        if ((hi-lo)-diameter).abs()>0.1{return Err(invalid("regression",format!("Expected wheel diameter {:.2} mm, measured {:.2} mm",diameter,hi-lo)));}
+    }
+    Ok(max-min)
+}
+fn regression_edit(v:&Value)->Result<Value,PluginError>{
+    let doc=inspect()?;
+    if !rows(&doc)?.is_empty()||!doc["bodies"].as_array().is_some_and(|a|a.is_empty()) {return Err(invalid("regression","Run the regression only in an empty scratch design."));}
+    let start_on=v["start_with_hub"].as_bool().unwrap_or(false);
+    let mut cfg=json!({"body_name":"BCL-Regression","target_pitch_diameter":35.0,"hub_h":if start_on{8.0}else{0.0}});
+    let initial=calculate(&cfg)?;
+    let (name,_)=generate(&initial,&cfg)?;cfg["body_name"]=json!(name);
+    let h0=measure_height(&name,if start_on{16.0}else{8.0},2.0*initial.r)?;
+    cfg["target_pitch_diameter"]=json!(45.0);
+    let resized=calculate(&cfg)?;update(&resized,&cfg)?;
+    let original_ids=stored(&name)?["feature_ids"].as_array().cloned().ok_or_else(||invalid("regression","Missing original feature identities."))?;
+    let _=measure_height(&name,if start_on{16.0}else{8.0},2.0*resized.r)?;
+    cfg["hub_h"]=json!(if start_on{0.0}else{8.0});let toggled=calculate(&cfg)?;update(&toggled,&cfg)?;
+    let h1=measure_height(&name,if start_on{8.0}else{16.0},2.0*toggled.r)?;
+    cfg["hub_h"]=json!(if start_on{8.0}else{0.0});let restored=calculate(&cfg)?;update(&restored,&cfg)?;
+    let h2=measure_height(&name,if start_on{16.0}else{8.0},2.0*restored.r)?;
+    cfg["hub_h"]=json!(6.0);let final_spec=calculate(&cfg)?;update(&final_spec,&cfg)?;
+    let h3=measure_height(&name,14.0,2.0*final_spec.r)?;
+    let record=stored(&name)?;
+    let final_ids=record["feature_ids"].as_array().ok_or_else(||invalid("regression","Missing final feature identities."))?;
+    if !original_ids.iter().all(|id|final_ids.contains(id)) || record["config"]["hub_h"].as_f64()!=Some(6.0) {return Err(invalid("regression","The original feature identities or saved settings were lost."));}
+    Ok(json!({"passed":true,"body":name,"pockets":final_spec.n,"initial_height":h0,"toggled_height":h1,"restored_height":h2,"final_height":h3}))
+}
 impl Guest for Plugin {
     fn execute(entry:String,params:String)->Result<String,PluginError>{
-        let p:Value=serde_json::from_str(&params).map_err(|e|invalid("params",e))?;
+        let mut p:Value=serde_json::from_str(&params).map_err(|e|invalid("params",e))?;
         if entry=="help" {return Ok("null".into());}
+        if entry=="regression-edit" {return Ok(regression_edit(&p)?.to_string());}
         if entry=="last-settings" {
             let config=user_storage::get("last-wheel")?.ok_or_else(||invalid("settings","Generate a wheel first to save your last settings."))?;
             let mut config:Value=serde_json::from_str(&config).map_err(|e|invalid("settings",e))?;
@@ -278,6 +403,17 @@ impl Guest for Plugin {
             if let Some(fields)=config.as_object_mut(){fields.remove("advanced");}
             config["edit_action"]=json!("update");
             forms::open("update-wheel",&config.to_string())?;return Ok("null".into());
+        }
+        if entry=="update-wheel" {
+            // Some conditional fields are not submitted. Start with the selected
+            // wheel's saved inputs, then overlay the fields the host actually sent.
+            let name=string(&p,"body_name","")?.to_string();
+            if name.trim().is_empty(){return Err(invalid("body_name","The selected wheel identity is missing. Reopen Edit Wheel."));}
+            let rec=stored(&name)?;
+            let mut merged=rec["config"].as_object().cloned().ok_or_else(||invalid("body_name","Saved wheel inputs are missing."))?;
+            let submitted=p.as_object().ok_or_else(||invalid("params","Expected an object."))?;
+            for (key,value) in submitted {merged.insert(key.clone(),value.clone());}
+            p=Value::Object(merged);
         }
         let mut s=calculate(&p)?;
         match entry.as_str(){"calculate"=>{},"generate"=>{let (actual,count)=generate(&s,&p)?;s.report["body"]=json!(actual);s.report["timeline_feature_count"]=json!(count);s.report["timeline_group_verified"]=json!(true);},"update-wheel"=>{let action=edit_action(&p)?;let actual=update(&s,&p)?;s.report["body"]=json!(actual);s.report["edit_action"]=json!(action);if action=="variant"{s.report["original_preserved"]=json!(true);}},_=>return Err(invalid("entry","Unknown entry"))}
@@ -304,7 +440,7 @@ fn help_text(topic:&str)->&'static str { match topic {
  "clearance"=>"Radial bead clearance is added on both sides: pocket diameter = bead diameter + 2 × clearance. Bore allowance is diametral and is added once to the shaft diameter. Test printed tolerances on your printer.",
  "groove"=>"The open cord channel is calculated from chain pitch, cord diameter and clearance. The cord follows chords, not the circular arc. Wheel thickness must exceed pocket diameter; the groove must not reach the bore.",
  "hub"=>"Shaft diameter plus bore allowance defines the bore. Set hub extension to zero to omit it. The hub must surround the bore and stay inside the pocket ring. D-flat bore uses the measured across-flat span. The optional radial set-screw pilot is unthreaded and requires a tall hub.",
- "editing"=>"Select one wheel created by version 0.3 or later and choose Edit Wheel. Its saved inputs reopen; Update Wheel changes native parameters without deleting the body. For structural changes, choose Create separate variant in the edit form to preserve the original wheel. Undo and Redo affect the document, not last-used settings.",
+ "editing"=>"Select one wheel created by version 0.3 or later and choose Edit Wheel. Its saved inputs reopen; Update Wheel changes native parameters without deleting the body. Round-bore hubs without a pilot can be enabled or disabled in place on the last uninterrupted wheel group. For other structural changes, choose Create separate variant. Undo and Redo affect the document, not last-used settings.",
  "motor"=>"Chain advance per revolution = pocket count × pitch. Divide by full steps per revolution and microsteps per step for nominal travel per pulse. Actual positioning depends on motor, load and missed steps.",
  "limits"=>"Only spherical bead pockets are generated. Oval presets are for approximate sizing. The plugin checks geometry, not torque, strength or safety. Test engagement and retention with a real chain. Keep blind cords away from children.",
  _=>"Select your chain, choose a maximum diameter and enter the shaft size. Read the live recommendation and select an alternative under Wheel option, then enable Preview to inspect the solid. Generate Wheel commits the model. Select a topic for a short explanation. For full-size zoomable drawings, open User-Guide.html from the release folder."
@@ -327,11 +463,15 @@ impl DialogGuest for Plugin {
                 if entry=="update-wheel" {
                     let mut edit_hint=if v["edit_action"].as_str()==Some("variant") {
                         "A new wheel will be generated. The original stays unchanged.".to_string()
-                    } else {"Updates dimensions in place. Use Create separate variant for structural changes.".to_string()};
+                    } else {"Update the existing wheel. Round-bore hubs without a pilot may be enabled/disabled on the last wheel group.".to_string()};
                     if v["edit_action"].as_str()!=Some("variant") {
                         if let Ok(rec)=stored(&s.name) {if let Ok(old)=calculate(&rec["config"]) {
                             let changes=topology_changes(&old,&s);
-                            if !changes.is_empty(){edit_hint=format!("Structural changes detected: {}. Choose Create separate variant or restore the original options.",changes.join(", "));}
+                            patches.insert("hub_h".into(),json!({"hint":format!("Saved hub: {:.2} mm. Requested: {:.2} mm.",old.hub_h,s.hub_h)}));
+                            if !changes.is_empty(){
+                                if old.profile==s.profile&&old.screw==s.screw&&can_toggle_hub(&old,&s){edit_hint="Hub transition requested. Supported on the last uninterrupted wheel group; the existing body will be updated.".into();}
+                                else{edit_hint=format!("Structural changes detected: {}. Choose Create separate variant or restore the original options.",changes.join(", "));}
+                            }
                         }}
                     }
                     patches.insert("edit_action".into(),json!({"hint":edit_hint}));

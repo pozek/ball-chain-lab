@@ -1,7 +1,7 @@
 {
   "id": "ball-chain-lab",
   "name": "Ball Chain Lab",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Parametric ball-chain sprockets with saved wheel settings, circular feature patterns and editable mechanical fit.",
   "capabilities": [
     "commands@0.2",
@@ -749,7 +749,16 @@
                   "title": "Create separate variant"
                 }
               ],
-              "description": "Update dimensions in place. To change the bore type or add/remove a hub or pilot, select Create separate variant; the original is preserved.",
+              "description": "Update dimensions in place, including a round-bore hub without a radial pilot on the last wheel group. Use Create separate variant for other structural changes.",
+              "x-solidcraft-section": "00 · Edit mode"
+            },
+            "body_name": {
+              "type": "string",
+              "title": "Existing wheel",
+              "description": "The selected wheel identity. Do not edit.",
+              "x-solidcraft-enabled-when": {
+                "any": []
+              },
               "x-solidcraft-section": "00 · Edit mode"
             },
             "preset": {
@@ -1032,7 +1041,7 @@
               "minimum": 0,
               "maximum": 40,
               "unit": "mm",
-              "description": "Axial extension of optional hub; zero disables.",
+              "description": "Axial hub extension. Zero disables. In-place toggle is available for round bores without a pilot on the last uninterrupted wheel group.",
               "x-solidcraft-section": "04 · Hub and fastening"
             },
             "hub_d": {
@@ -1107,18 +1116,11 @@
               "maximum": 50000,
               "unit": "mm",
               "description": "Desired linear chain travel, for pulse calculation only."
-            },
-            "body_name": {
-              "type": "string",
-              "title": "Existing wheel name (do not change)",
-              "default": "BallChainWheel",
-              "description": "The saved wheel name. Changing it is not supported in this form.",
-              "x-solidcraft-enabled-when": {
-                "any": []
-              },
-              "x-solidcraft-section": "07 · CAD output"
             }
-          }
+          },
+          "required": [
+            "body_name"
+          ]
         },
         "dialog_hook": true,
         "host_ui": false
@@ -1237,6 +1239,21 @@
             }
           }
         }
+      },
+      {
+        "name": "regression-edit",
+        "effect": "edit",
+        "host_ui": false,
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "start_with_hub": {
+              "type": "boolean",
+              "default": false,
+              "title": "Start with a hub"
+            }
+          }
+        }
       }
     ],
     "commands": [
@@ -1255,7 +1272,10 @@
       "sketch.point",
       "sketch.arc.three_point",
       "sketch.line",
-      "solid.extrude"
+      "solid.extrude",
+      "timeline.suppress",
+      "timeline.move_to_group",
+      "inspect.measure"
     ],
     "limits": {
       "fuel": 1000000000,
@@ -1265,5 +1285,5 @@
     },
     "data_format": 1
   },
-  "min_host_version": "0.64.0"
+  "min_host_version": "0.65.0"
 }
