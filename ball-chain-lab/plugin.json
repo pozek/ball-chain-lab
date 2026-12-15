@@ -1,7 +1,7 @@
 {
   "id": "ball-chain-lab",
   "name": "Ball Chain Lab",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Select a bead chain and available diameter; receive live sizing recommendations and generate a spherical-pocket sprocket.",
   "capabilities": [
     "commands@0.2",
@@ -215,8 +215,9 @@
             },
             "body_name": {
               "type": "string",
-              "title": "New body name (unique)",
-              "default": "BallChainWheel"
+              "title": "Wheel name",
+              "default": "BallChainWheel",
+              "description": "Preferred name. A numeric suffix is added automatically when needed, including when old sketches remain in the timeline."
             },
             "target_pitch_diameter": {
               "type": "number",
@@ -256,7 +257,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
-          "title": "Ball Chain Lab · Sprocket Designer",
+          "title": "Ball Chain Lab",
           "x-solidcraft-icon": "icons/sprocket.svg",
           "x-solidcraft-field-order": "declared",
           "x-solidcraft-sections": "collapsible",
@@ -593,13 +594,13 @@
             },
             "body_name": {
               "type": "string",
-              "title": "New body name (unique)",
+              "title": "Wheel name",
               "default": "BallChainWheel",
               "x-solidcraft-visible-when": {
                 "field": "advanced",
                 "eq": true
               },
-              "description": "Unique name for the new CAD body."
+              "description": "Preferred name. A numeric suffix is added automatically when needed, including when old sketches remain in the timeline."
             }
           }
         },
@@ -610,19 +611,17 @@
             "label": "Ball Chain Lab"
           }
         ],
-        "label": "Ball Chain Lab",
         "dialog_hook": true
       },
       {
         "name": "help",
-        "label": "Ball Chain Help",
         "effect": "read",
         "dialog_hook": true,
         "slots": [
           {
             "kind": "menu",
             "name": "Help",
-            "label": "Ball Chain Lab — Illustrated Guide"
+            "label": "Ball Chain Lab — Quick Reference"
           },
           {
             "kind": "ribbon",
@@ -632,7 +631,7 @@
         ],
         "input_schema": {
           "type": "object",
-          "title": "Ball Chain Lab · Illustrated Guide",
+          "title": "Ball Chain Help",
           "x-solidcraft-icon": "icons/help.svg",
           "x-solidcraft-submit-label": "Done",
           "properties": {
@@ -643,86 +642,73 @@
               "oneOf": [
                 {
                   "const": "start",
-                  "title": "Getting started",
-                  "x-solidcraft-image": "images/help-start.png"
+                  "title": "Getting started"
                 },
                 {
                   "const": "measure",
-                  "title": "Measure your chain",
-                  "x-solidcraft-image": "images/help-measure.png"
+                  "title": "Measure your chain"
                 },
                 {
                   "const": "diameters",
-                  "title": "Wheel, pitch and envelope",
-                  "x-solidcraft-image": "images/help-diameters.png"
+                  "title": "Wheel, pitch and envelope"
                 },
                 {
                   "const": "clearance",
-                  "title": "Bead and bore clearance",
-                  "x-solidcraft-image": "images/help-clearance.png"
+                  "title": "Bead and bore clearance"
                 },
                 {
                   "const": "groove",
-                  "title": "Cord channel and wheel thickness",
-                  "x-solidcraft-image": "images/help-groove.png"
+                  "title": "Cord channel and wheel thickness"
                 },
                 {
                   "const": "hub",
-                  "title": "Motor shaft and hub",
-                  "x-solidcraft-image": "images/help-hub.png"
+                  "title": "Motor shaft and hub"
                 },
                 {
                   "const": "motor",
-                  "title": "Motor steps and travel",
-                  "x-solidcraft-image": "images/help-motor.png"
+                  "title": "Motor steps and travel"
                 },
                 {
                   "const": "limits",
-                  "title": "Limitations and testing",
-                  "x-solidcraft-image": "images/help-limits.png"
+                  "title": "Limitations and testing"
                 },
                 {
                   "const": "chain-3.2-4",
-                  "title": "Chain: 3.2 × 4 mm — spherical",
-                  "x-solidcraft-image": "images/3.2-4.png"
+                  "title": "Chain: 3.2 × 4 mm — spherical"
                 },
                 {
                   "const": "chain-3.8-9",
-                  "title": "Chain: 3.8 × 9 mm — spherical",
-                  "x-solidcraft-image": "images/3.8-9.png"
+                  "title": "Chain: 3.8 × 9 mm — spherical"
                 },
                 {
                   "const": "chain-4.5-6",
-                  "title": "Chain: 4.5 × 6 mm — spherical",
-                  "x-solidcraft-image": "images/4.5-6.png"
+                  "title": "Chain: 4.5 × 6 mm — spherical"
                 },
                 {
                   "const": "chain-4.5-6.2",
-                  "title": "Chain: 4.5 × 6.2 mm — spherical",
-                  "x-solidcraft-image": "images/4.5-6.2.png"
+                  "title": "Chain: 4.5 × 6.2 mm — spherical"
                 },
                 {
                   "const": "chain-4.5-12",
-                  "title": "Chain: 4.5 × 12 mm — spherical",
-                  "x-solidcraft-image": "images/4.5-12.png"
+                  "title": "Chain: 4.5 × 12 mm — spherical"
                 },
                 {
                   "const": "chain-oval-6.2-4.5-12",
-                  "title": "Chain: 6.2 × 4.5 / 12 mm — oval (sizing only)",
-                  "x-solidcraft-image": "images/oval-6.2-4.5-12.png"
+                  "title": "Chain: 6.2 × 4.5 / 12 mm — oval (sizing only)"
                 },
                 {
                   "const": "chain-oval-6.5-5.8-13.5",
-                  "title": "Chain: 6.5 × 5.8 / 13.5 mm — oval (sizing only)",
-                  "x-solidcraft-image": "images/oval-6.5-5.8-13.5.png"
+                  "title": "Chain: 6.5 × 5.8 / 13.5 mm — oval (sizing only)"
                 }
-              ]
+              ],
+              "description": "Select a topic for a short explanation. For large diagrams, open the offline User-Guide.html from the release folder."
             }
           }
         }
       }
     ],
     "commands": [
+      "document.inspect",
       "solid.cylinder",
       "solid.sphere",
       "sketch.create",
@@ -733,7 +719,7 @@
     "limits": {
       "fuel": 1000000000,
       "memory_mib": 64,
-      "deadline_ms": 60000,
+      "deadline_ms": 30000,
       "host_calls": 256
     }
   },

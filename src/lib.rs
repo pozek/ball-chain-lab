@@ -83,24 +83,46 @@ fn calculate(v:&Value)->Result<Spec,PluginError>{
     let report=json!({"preset":preset,"units":"mm","pockets":n,"ball_radial_diameter":d,"ball_tangential_length":a,"pitch":p,"cord_diameter":c,"radial_clearance":t,"wheel_width":w,"shaft_diameter":shaft,"shaft_diametral_allowance":fit,"pitch_radius":r,"pitch_diameter":2.0*r,"target_delta":size-target,"diameter_basis":basis,"requested_diameter":target,"selected_diameter":size,"wheel_outside_diameter":2.0*r,"minimum_feasible_diameter":min_size,"maximum_feasible_diameter":max_size,"alternatives":alternatives,"oval":oval,"can_generate":bad.is_empty()&&!oval,"verdict":if !bad.is_empty(){"Not feasible"}else if oval{"Sizing only"}else if !warn.is_empty(){"Feasible with cautions"}else{"Geometrically feasible"},"target_possible":possible,"angle_degrees":360.0/n as f64,"chain_advance_per_revolution":advance,"pocket_radial_diameter":d+2.0*t,"pocket_tangential_diameter":a+2.0*t,"guide_envelope_diameter":2.0*r+d.max(a)+2.0*t+2.0*g,"ball_envelope_diameter":2.0*r+d.max(a),"pocket_bridge_estimate":bridge,"chord_sagitta":h,"cord_groove_min_width":groove,"cord_groove_min_depth_below_pitch_radius":depth,"estimated_wall_to_shaft":wall,"travel_per_full_step":advance/steps as f64,"travel_per_microstep":advance/(steps*micro) as f64,"motor_microsteps_for_travel":(travel/advance*(steps*micro) as f64).round(),"motor_revolutions_for_travel":travel/advance,"warnings":warn,"errors":bad,"cad_validated":false});
     Ok(Spec{d,t,w,shaft,fit,n,r,depth,groove,hub_d,hub_h,name,report,bad})
 }
-fn call(id:&str,args:Value)->Result<(),PluginError>{
+fn reply(id:&str,args:Value)->Result<Value,PluginError>{
     let raw=commands::run(id,&args.to_string())?;let result:Value=serde_json::from_str(&raw).map_err(|e|invalid("host_reply",e))?;
-    if result.get("error").is_some_and(|x|!x.is_null() && x!=false){return Err(invalid(id,result["error"].to_string()));} Ok(())
+    if result.get("error").is_some_and(|x|!x.is_null() && x!=false){return Err(invalid(id,result["error"].to_string()));} Ok(result)
 }
-fn generate(s:&Spec)->Result<(),PluginError>{
+fn call(id:&str,args:Value)->Result<(),PluginError>{reply(id,args).map(|_|())}
+// Inspect the whole feature history, including sketches and deleted/suppressed bodies.
+// A name is a namespace for this wheel and all its authored features.
+fn contains_namespace(v:&Value, candidate:&str)->bool {
+    match v {
+        Value::String(x) => x.eq_ignore_ascii_case(candidate) || x.to_ascii_lowercase().starts_with(&format!("{}-",candidate.to_ascii_lowercase())),
+        Value::Array(xs) => xs.iter().any(|x|contains_namespace(x,candidate)),
+        Value::Object(xs) => xs.iter().any(|(k,x)|k.eq_ignore_ascii_case(candidate) || k.to_ascii_lowercase().starts_with(&format!("{}-",candidate.to_ascii_lowercase())) || contains_namespace(x,candidate)),
+        _ => false,
+    }
+}
+fn available_name(history:&Value, base:&str)->Option<String>{
+    let base=base.trim();
+    for i in 1..=10000 {
+        let name=if i==1 {base.to_owned()} else {format!("{}-{:02}",base,i)};
+        if !contains_namespace(history,&name) {return Some(name);}
+    }
+    None
+}
+fn generate(s:&Spec)->Result<String,PluginError>{
     if !s.bad.is_empty(){return Err(invalid("geometry",s.bad.join("; ")));}
     if s.report["oval"]==true{return Err(invalid("preset","Oval bead sizing is available, but 3D generation currently supports spherical beads only."));}
     if s.w <= s.d+2.0*s.t {return Err(invalid("width","Use thickness greater than pocket diameter for this prototype"));}
     if s.r-s.depth <= (s.shaft+s.fit)/2.0 || s.groove>=s.w {return Err(invalid("cord","Groove intersects shaft or spans wheel width"));}
     if s.hub_h>0.0 && (s.hub_d<=s.shaft+s.fit || s.hub_d/2.0>=s.r-s.d/2.0-s.t){return Err(invalid("hub_d","Hub must fit inside pocket ring and surround bore"));}
-    let name=&s.name; let z=s.w/2.0;
+    let history=reply("document.inspect",json!({"timeline":"summary","bodies":"names"}))?;
+    if !history.is_object(){return Err(invalid("body_name","Could not inspect existing CAD feature names."));}
+    let allocated=available_name(&history,&s.name).ok_or_else(||invalid("body_name","No unused wheel name found. Choose another name."))?;
+    let name=&allocated; let z=s.w/2.0;
     call("solid.cylinder",json!({"radius":s.r,"height":s.w,"base":[0,0,0],"operation":"new","body_name":name}))?;
-    if s.hub_h>0.0{call("solid.cylinder",json!({"diameter":s.hub_d,"height":s.hub_h+0.1,"base":[0.0,0.0,s.w-0.1],"operation":"join","targets":[name],"name":"Hub"}))?;}
-    call("solid.cylinder",json!({"diameter":s.shaft+s.fit,"height":s.w+s.hub_h+2.0,"base":[0,0,-1],"operation":"cut","targets":[name],"name":"Shaft bore"}))?;
+    if s.hub_h>0.0{call("solid.cylinder",json!({"diameter":s.hub_d,"height":s.hub_h+0.1,"base":[0.0,0.0,s.w-0.1],"operation":"join","targets":[name],"name":format!("{}-Hub",name)}))?;}
+    call("solid.cylinder",json!({"diameter":s.shaft+s.fit,"height":s.w+s.hub_h+2.0,"base":[0,0,-1],"operation":"cut","targets":[name],"name":format!("{}-Shaft bore",name)}))?;
     for i in 0..s.n{
         if control::cancelled(){return Err(PluginError::Cancelled);}
         let angle=2.0*PI*i as f64/s.n as f64;
-        call("solid.sphere",json!({"diameter":s.d+2.0*s.t,"center":[s.r*angle.cos(),s.r*angle.sin(),z],"operation":"cut","targets":[name],"name":format!("Bead pocket {:02}",i+1)}))?;
+        call("solid.sphere",json!({"diameter":s.d+2.0*s.t,"center":[s.r*angle.cos(),s.r*angle.sin(),z],"operation":"cut","targets":[name],"name":format!("{}-Bead pocket {:02}",name,i+1)}))?;
         control::progress((i+1) as f32/(s.n+2) as f32,"Cutting bead seats");
     }
     // Annular channel with a rectangular section, radially open. Depth follows HTML sagitta rule.
@@ -108,15 +130,15 @@ fn generate(s:&Spec)->Result<(),PluginError>{
     call("sketch.create",json!({"name":sketch,"plane":{"origin":[0,0,0],"x_dir":[1,0,0],"y_dir":[0,0,1]}}))?;
     call("sketch.rectangle.two_point",json!({"p0":[s.r-s.depth,z-s.groove/2.0],"p1":[s.r+1.0,z+s.groove/2.0]}))?;
     call("sketch.finish",json!({}))?;
-    call("solid.revolve",json!({"sketch":sketch,"axis":"Z","angle":360,"operation":"cut","targets":[name],"name":"Open cord groove"}))?;
-    control::progress(1.0,"Wheel generated"); Ok(())
+    call("solid.revolve",json!({"sketch":sketch,"axis":"Z","angle":360,"operation":"cut","targets":[name],"name":format!("{}-Open cord groove",name)}))?;
+    control::progress(1.0,"Wheel generated"); Ok(allocated)
 }
 impl Guest for Plugin {
     fn execute(entry:String,params:String)->Result<String,PluginError>{
         let p:Value=serde_json::from_str(&params).map_err(|e|invalid("params",e))?;
-        if entry=="help" {return Ok(json!({"topic":p.get("topic").and_then(Value::as_str).unwrap_or("start"),"guide":"See the illustrated topic selector or the included User-Guide.html."}).to_string());}
+        if entry=="help" {return Ok(json!({"topic":p.get("topic").and_then(Value::as_str).unwrap_or("start"),"guide":"Quick reference: select a topic to read its explanation. For full-size, zoomable drawings open User-Guide.html from the distribution folder in your browser."}).to_string());}
         let mut s=calculate(&p)?;
-        match entry.as_str(){"calculate"=>{},"generate"=>{generate(&s)?;s.report["body"]=json!(s.name);},_=>return Err(invalid("entry","Unknown entry"))}
+        match entry.as_str(){"calculate"=>{},"generate"=>{let actual=generate(&s)?;s.report["body"]=json!(actual);},_=>return Err(invalid("entry","Unknown entry"))}
         Ok(s.report.to_string())
     }
 }
@@ -142,19 +164,19 @@ fn help_text(topic:&str)->&'static str { match topic {
  "hub"=>"Shaft diameter plus bore allowance defines the bore. Set hub extension to zero to omit it. The hub must surround the bore and stay inside the pocket ring. No D-flat or set screw is modelled yet.",
  "motor"=>"Chain advance per revolution = pocket count × pitch. Divide by full steps per revolution and microsteps per step for nominal travel per pulse. Actual positioning depends on motor, load and missed steps.",
  "limits"=>"Only spherical bead pockets are generated. Oval presets are for approximate sizing. The plugin checks geometry, not torque, strength or safety. Test engagement and retention with a real chain. Keep blind cords away from children.",
- _=>"Select your chain, choose a maximum diameter and enter the shaft size. Read the live recommendation and nearby options, then enable Preview to inspect the solid. Generate Wheel commits the model. Select another topic for an illustrated explanation."
+ _=>"Select your chain, choose a maximum diameter and enter the shaft size. Read the live recommendation and nearby options, then enable Preview to inspect the solid. Generate Wheel commits the model. Select a topic for a short explanation. Open User-Guide.html in your browser for full-size zoomable drawings."
 }}
 impl DialogGuest for Plugin {
     fn update_fields(entry:String,values:String)->Result<String,PluginError>{
         let v:Value=serde_json::from_str(&values).map_err(|e|invalid("params",e))?;
-        if entry=="help" {return Ok(json!({"topic":{"hint":help_text(v["topic"].as_str().unwrap_or("start"))}}).to_string());}
+        if entry=="help" {return Ok(json!({"topic":{"hint":format!("{}\nFull-size diagrams: open User-Guide.html from the release folder in your browser.",help_text(v["topic"].as_str().unwrap_or("start")))}}).to_string());}
         if entry!="generate" {return Ok("{}".into());}
         let key=if v["mode"].as_str()==Some("n"){"n"}else{"target_pitch_diameter"};
         let mut patches=serde_json::Map::new();
         match calculate(&v) {
             Ok(s)=>{
                 let mut hint=summarize(&s,key!="n");
-                if key!="n" {if let Some(rows)=s.report["alternatives"].as_array(){let opts:Vec<String>=rows.iter().map(|x|format!("{} pockets / {:.2} mm{}",x["pockets"],x["diameter"].as_f64().unwrap_or(0.0),if x["meets_rule"]==true{""}else{" (outside rule)"})).collect();if !opts.is_empty()&&hint.len()+opts.join("; ").len()<980{hint.push_str(" Nearby: ");hint.push_str(&opts.join("; "));}}}
+                if key!="n" {if let Some(rows)=s.report["alternatives"].as_array(){let opts:Vec<String>=rows.iter().map(|x|format!("{} pockets / {:.2} mm{}",x["pockets"],x["diameter"].as_f64().unwrap_or(0.0),if x["meets_rule"]==true{""}else{" (outside rule)"})).collect();if !opts.is_empty()&&hint.len()+opts.join("; ").len()<980{hint.push_str("\n\nNearby options:\n");hint.push_str(&opts.join("\n"));}}}
                 patches.insert(key.into(),json!({"hint":hint}));
                 if v["advanced"]==true {patches.insert("travel".into(),json!({"hint":format!("Nominal travel {:.4} mm per pulse; {:.0} pulses for this travel.",s.report["travel_per_microstep"].as_f64().unwrap_or(0.0),s.report["motor_microsteps_for_travel"].as_f64().unwrap_or(0.0))}));}
                 patches.insert("preset".into(),json!({"hint":format!("Bead {:.2} × {:.2} mm; pitch {:.2} mm; cord {:.2} mm.",s.report["ball_radial_diameter"].as_f64().unwrap_or(0.0),s.report["ball_tangential_length"].as_f64().unwrap_or(0.0),s.report["pitch"].as_f64().unwrap_or(0.0),s.report["cord_diameter"].as_f64().unwrap_or(0.0))}));
@@ -164,3 +186,19 @@ impl DialogGuest for Plugin {
     }
 }
 export!(Plugin);
+
+#[cfg(test)]
+mod naming_tests {
+    use super::*;
+    #[test] fn orphan_sketch_reserves_name(){
+        let doc=json!({"bodies":[],"timeline":[{"name":"BallChainWheel-Cord-groove"}]});
+        assert_eq!(available_name(&doc,"BallChainWheel").as_deref(),Some("BallChainWheel-02"));
+    }
+    #[test] fn repeated_wheels_reserve_all_names(){
+        let doc=json!({"bodies":["BallChainWheel"],"timeline":[{"name":"BallChainWheel-02-Cord-groove"}]});
+        assert_eq!(available_name(&doc,"BallChainWheel").as_deref(),Some("BallChainWheel-03"));
+    }
+    #[test] fn empty_design_keeps_requested_name(){
+        assert_eq!(available_name(&json!({"timeline":[],"bodies":[]}),"MyWheel").as_deref(),Some("MyWheel"));
+    }
+}
