@@ -1,7 +1,7 @@
 {
   "id": "ball-chain-lab",
   "name": "Ball Chain Lab",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Ball chain sizing and spherical pocket wheel prototype, based on Ball Chain Lab HTML v1.0.0.",
   "capabilities": [
     "commands@0.1"
@@ -456,8 +456,15 @@
               "title": "New body name (unique)",
               "default": "BallChainWheel"
             }
+          },
+          "x-solidcraft-preview": false
+        },
+        "slots": [
+          {
+            "kind": "ribbon",
+            "name": "Model"
           }
-        }
+        ]
       }
     ],
     "commands": [
@@ -469,10 +476,11 @@
       "solid.revolve"
     ],
     "limits": {
-      "fuel": 100000000,
+      "fuel": 1000000000,
       "memory_mib": 64,
       "deadline_ms": 30000,
-      "host_calls": 512
+      "host_calls": 256
     }
-  }
+  },
+  "min_host_version": "0.64.0"
 }

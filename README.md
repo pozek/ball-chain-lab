@@ -1,4 +1,4 @@
-# Ball Chain Lab – SolidCraft Edition 0.1.0 (source prototype)
+# Ball Chain Lab – SolidCraft Edition 0.1.1 (source prototype, target v0.64.0)
 
 Port al calculatorului Ball Chain Lab HTML v1.0.0, inclus în reference/. Nu este încă un plugin compilat sau validat în SolidCraft.
 
@@ -10,7 +10,7 @@ cargo install --locked wasm-tools
 ./build.sh
 ```
 
-Scriptul descarcă WIT oficial 0.1 dacă lipsește, compilează pentru wasm32-unknown-unknown, creează componenta WASM, o validează și, dacă există CLI-ul, execută `solidcraft-cli plugin check`. Pachetul rezultat se află în `dist/`. Instalează ZIP-ul rezultat, nu arhiva de surse, din Preferences > Plugins > Install plugin. Folosește un document nou și un nume de corp unic. API-ul 0.1 este documentat ca fiind compatibil cu hosturile 0.2; compatibilitatea comenzilor CAD trebuie verificată pe versiunea instalată.
+Scriptul descarcă WIT oficial 0.1 din tagul v0.64.0 dacă lipsește, compilează pentru wasm32-unknown-unknown, creează componenta WASM, o validează și, dacă există CLI-ul, execută `solidcraft-cli plugin check`. Pachetul rezultat se află în `dist/`. Instalează ZIP-ul rezultat, nu arhiva de surse, din Preferences > Plugins > Install plugin. Folosește un document nou și un nume de corp unic. API-ul 0.1 este documentat ca fiind compatibil cu hosturile 0.2; compatibilitatea comenzilor CAD trebuie verificată pe versiunea instalată.
 
 ## Test fără compilarea pluginului
 `solidcraft-cli run example-4.5x6-N16.json` (într-o sesiune nouă; consultă `solidcraft-cli run --help` pentru salvarea rezultatului). Exemplul este o listă de comenzi CAD, nu fișier de model. Nu a fost executat în SolidCraft aici.
@@ -26,3 +26,8 @@ Scriptul descarcă WIT oficial 0.1 dacă lipsește, compilează pentru wasm32-un
 https://docs.solidcraft.io/dev/plugins.html
 https://docs.solidcraft.io/reference/commands.html
 https://github.com/tangency-labs/solidcraft/blob/main/docs/plugin-runtime.md
+
+## Modificări 0.1.1
+- WIT fixat la tagul v0.64.0; min_host_version 0.64.0 (țintă de dezvoltare, nu compatibilitate testată).
+- Buget host_calls 256; fuel 1 miliard; comandă Generate în Model; preview automat dezactivat pentru a evita regenerări costisitoare.
+- Panoul dedicat rămâne neimplementat.

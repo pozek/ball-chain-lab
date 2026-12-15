@@ -1,0 +1,14 @@
+{
+  "entry": "calculate",
+  "params": {},
+  "expect": {
+    "reply": {
+      "result": {
+        "pockets": 16,
+        "chain_advance_per_revolution": 96,
+        "travel_per_microstep": 0.03,
+        "pitch_diameter": 30.754985372898076
+      }
+    }
+  }
+}
