@@ -1,7 +1,7 @@
 {
   "id": "ball-chain-lab",
   "name": "Ball Chain Lab",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Parametric ball-chain sprockets with saved wheel settings, circular feature patterns and editable mechanical fit.",
   "capabilities": [
     "commands@0.2",
@@ -630,13 +630,6 @@
                 "eq": true
               }
             },
-            "advanced": {
-              "type": "boolean",
-              "title": "Show advanced settings",
-              "default": false,
-              "description": "Show bore allowance, guide reserve, motor calculations and wheel name.",
-              "x-solidcraft-section": "05 · Advanced settings"
-            },
             "shaft_fit": {
               "type": "number",
               "title": "Extra diametral bore clearance",
@@ -644,11 +637,8 @@
               "minimum": 0,
               "maximum": 2,
               "unit": "mm",
-              "x-solidcraft-visible-when": {
-                "field": "advanced",
-                "eq": true
-              },
-              "description": "Extra diameter added once to the measured shaft diameter."
+              "description": "Extra diameter added once to the measured shaft diameter.",
+              "x-solidcraft-section": "05 · Advanced fit and guide"
             },
             "guide": {
               "type": "number",
@@ -657,10 +647,6 @@
               "minimum": 0,
               "maximum": 5,
               "unit": "mm",
-              "x-solidcraft-visible-when": {
-                "field": "advanced",
-                "eq": true
-              },
               "description": "Additional radial space around the chain; no guide body is generated."
             },
             "steps": {
@@ -669,11 +655,8 @@
               "default": 200,
               "minimum": 1,
               "maximum": 2000,
-              "x-solidcraft-visible-when": {
-                "field": "advanced",
-                "eq": true
-              },
-              "description": "Full motor steps per revolution."
+              "description": "Full motor steps per revolution.",
+              "x-solidcraft-section": "06 · Motor and travel"
             },
             "micro": {
               "type": "integer",
@@ -681,10 +664,6 @@
               "default": 16,
               "minimum": 1,
               "maximum": 256,
-              "x-solidcraft-visible-when": {
-                "field": "advanced",
-                "eq": true
-              },
               "description": "Power of two from 1 to 256."
             },
             "travel": {
@@ -694,21 +673,14 @@
               "minimum": 0,
               "maximum": 50000,
               "unit": "mm",
-              "x-solidcraft-visible-when": {
-                "field": "advanced",
-                "eq": true
-              },
               "description": "Desired linear chain travel, for pulse calculation only."
             },
             "body_name": {
               "type": "string",
               "title": "Wheel name",
               "default": "BallChainWheel",
-              "x-solidcraft-visible-when": {
-                "field": "advanced",
-                "eq": true
-              },
-              "description": "Preferred name. A numeric suffix is added automatically when needed, including when old sketches remain in the timeline."
+              "description": "Preferred name. A numeric suffix is added automatically when needed, including when old sketches remain in the timeline.",
+              "x-solidcraft-section": "07 · CAD output"
             }
           }
         },
@@ -1074,16 +1046,6 @@
                 "eq": true
               }
             },
-            "advanced": {
-              "type": "boolean",
-              "title": "Show advanced settings",
-              "default": true,
-              "description": "Show optional bore fit, guide reserve, hub and motor calculations.",
-              "x-solidcraft-section": "05 · Advanced settings",
-              "x-solidcraft-enabled-when": {
-                "any": []
-              }
-            },
             "shaft_fit": {
               "type": "number",
               "title": "Extra diametral bore clearance",
@@ -1091,7 +1053,8 @@
               "minimum": 0,
               "maximum": 2,
               "unit": "mm",
-              "description": "Extra diameter added once to the measured shaft diameter."
+              "description": "Extra diameter added once to the measured shaft diameter.",
+              "x-solidcraft-section": "05 · Advanced fit and guide"
             },
             "guide": {
               "type": "number",
@@ -1108,7 +1071,8 @@
               "default": 200,
               "minimum": 1,
               "maximum": 2000,
-              "description": "Full motor steps per revolution."
+              "description": "Full motor steps per revolution.",
+              "x-solidcraft-section": "06 · Motor and travel"
             },
             "micro": {
               "type": "integer",
@@ -1134,7 +1098,8 @@
               "description": "The saved wheel name. Changing it is not supported in this form.",
               "x-solidcraft-enabled-when": {
                 "any": []
-              }
+              },
+              "x-solidcraft-section": "07 · CAD output"
             }
           }
         },

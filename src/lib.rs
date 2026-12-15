@@ -167,7 +167,7 @@ fn full_config(v:&Value,name:&str)->Value{
     let manifest:Value=serde_json::from_str(include_str!("../ball-chain-lab/plugin.json")).expect("bundled manifest");
     let props=manifest["runtime"]["entries"].as_array().unwrap().iter().find(|e|e["name"]=="generate").unwrap()["input_schema"]["properties"].as_object().unwrap();
     let mut out=serde_json::Map::new();for (k,schema) in props {if let Some(x)=v.get(k).or_else(||schema.get("default")){out.insert(k.clone(),x.clone());}}
-    out.insert("body_name".into(),json!(name));out.insert("advanced".into(),json!(true));Value::Object(out)
+    out.insert("body_name".into(),json!(name));Value::Object(out)
 }
 fn stored(name:&str)->Result<Value,PluginError>{
     let data=reply("storage.get",json!({}))?;
@@ -250,12 +250,16 @@ impl Guest for Plugin {
         if entry=="help" {return Ok("null".into());}
         if entry=="last-settings" {
             let config=user_storage::get("last-wheel")?.ok_or_else(||invalid("settings","Generate a wheel first to save your last settings."))?;
-            forms::open("generate",&config)?;return Ok("null".into());
+            let mut config:Value=serde_json::from_str(&config).map_err(|e|invalid("settings",e))?;
+            if let Some(fields)=config.as_object_mut(){fields.remove("advanced");}
+            forms::open("generate",&config.to_string())?;return Ok("null".into());
         }
         if entry=="edit-wheel" {
             let name=p["bodies"].as_array().and_then(|xs|xs.first()).and_then(Value::as_str).ok_or_else(||invalid("bodies","Select one generated wheel."))?;
             let rec=stored(name)?;if !body_exists(&inspect()?,name){return Err(invalid("bodies","The saved body no longer exists."));}
-            forms::open("update-wheel",&rec["config"].to_string())?;return Ok("null".into());
+            let mut config=rec["config"].clone();
+            if let Some(fields)=config.as_object_mut(){fields.remove("advanced");}
+            forms::open("update-wheel",&config.to_string())?;return Ok("null".into());
         }
         let mut s=calculate(&p)?;
         match entry.as_str(){"calculate"=>{},"generate"=>{let (actual,count)=generate(&s,&p)?;s.report["body"]=json!(actual);s.report["timeline_feature_count"]=json!(count);s.report["timeline_group_verified"]=json!(true);},"update-wheel"=>{let actual=update(&s,&p)?;s.report["body"]=json!(actual);},_=>return Err(invalid("entry","Unknown entry"))}
@@ -285,7 +289,7 @@ fn help_text(topic:&str)->&'static str { match topic {
  "editing"=>"Select one wheel created by version 0.3 or later and choose Edit Wheel. Its saved inputs reopen; Update Wheel changes native parameters without deleting the body. Changing bore type or enabling or disabling a hub or pilot requires Create Wheel. Undo and Redo affect the document, not last-used settings.",
  "motor"=>"Chain advance per revolution = pocket count × pitch. Divide by full steps per revolution and microsteps per step for nominal travel per pulse. Actual positioning depends on motor, load and missed steps.",
  "limits"=>"Only spherical bead pockets are generated. Oval presets are for approximate sizing. The plugin checks geometry, not torque, strength or safety. Test engagement and retention with a real chain. Keep blind cords away from children.",
- _=>"Select your chain, choose a maximum diameter and enter the shaft size. Read the live recommendation and nearby options, then enable Preview to inspect the solid. Generate Wheel commits the model. Select a topic for a short explanation. For full-size zoomable drawings, open User-Guide.html from the release folder."
+ _=>"Select your chain, choose a maximum diameter and enter the shaft size. Read the live recommendation and select an alternative under Wheel option, then enable Preview to inspect the solid. Generate Wheel commits the model. Select a topic for a short explanation. For full-size zoomable drawings, open User-Guide.html from the release folder."
 }}
 impl DialogGuest for Plugin {
     fn update_fields(entry:String,values:String)->Result<String,PluginError>{
@@ -302,10 +306,9 @@ impl DialogGuest for Plugin {
         }
         match calculate(&v) {
             Ok(s)=>{
-                let mut hint=summarize(&s,key!="n");
-                if key!="n" {if let Some(rows)=s.report["alternatives"].as_array(){let opts:Vec<String>=rows.iter().map(|x|format!("{} pockets / {:.2} mm{}",x["pockets"],x["diameter"].as_f64().unwrap_or(0.0),if x["meets_rule"]==true{""}else{" (outside rule)"})).collect();if !opts.is_empty()&&hint.len()+opts.join("; ").len()<980{hint.push_str(" Nearby options: ");hint.push_str(&opts.join("; "));}}}
+                let hint=summarize(&s,key!="n");
                 patches.insert(key.into(),json!({"hint":hint}));
-                if v["advanced"]==true {patches.insert("travel".into(),json!({"hint":format!("Nominal travel {:.4} mm per pulse; {:.0} pulses for this travel.",s.report["travel_per_microstep"].as_f64().unwrap_or(0.0),s.report["motor_microsteps_for_travel"].as_f64().unwrap_or(0.0))}));}
+                patches.insert("travel".into(),json!({"hint":format!("Nominal travel {:.4} mm per pulse; {:.0} pulses for this travel.",s.report["travel_per_microstep"].as_f64().unwrap_or(0.0),s.report["motor_microsteps_for_travel"].as_f64().unwrap_or(0.0))}));
                 patches.insert("preset".into(),json!({"hint":format!("Bead {:.2} × {:.2} mm; pitch {:.2} mm; cord {:.2} mm.",s.report["ball_radial_diameter"].as_f64().unwrap_or(0.0),s.report["ball_tangential_length"].as_f64().unwrap_or(0.0),s.report["pitch"].as_f64().unwrap_or(0.0),s.report["cord_diameter"].as_f64().unwrap_or(0.0))}));
             }, Err(_)=>{patches.insert(key.into(),json!({"hint":"Review the dimensions or choose Automatic under Wheel option. Microsteps must be a power of two (1–256)."}));}
         }

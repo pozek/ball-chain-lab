@@ -3,7 +3,7 @@
 Use a new disposable design. Do not overwrite an existing design during testing.
 
 1. Run build.sh: Rust, WASM validation, plugin check, all test fixtures. Stop on failure.
-2. Install 0.3.0. Create default wheel (4.5 x 6, maximum envelope 35 mm): 15 pockets, pitch diameter about 28.86 mm. Confirm one body, one circular feature pattern and a timeline folder containing only its features; collapse it if expanded.
+2. Install 0.3.1. Create default wheel (4.5 x 6, maximum envelope 35 mm): 15 pockets, pitch diameter about 28.86 mm. Confirm one body, one circular feature pattern and a timeline folder containing only its features; collapse it if expanded.
 3. Create another wheel in the same design; confirm unique names/parameter namespaces and separate folders. Move a wheel away to inspect it if bodies overlap at the origin.
 4. Select the first wheel > Edit Wheel. Confirm original input values. Change target to 40 mm maximum envelope, then thickness to 10 mm. Update: verify actual pocket count, measured diameter and thickness; second wheel must not change. Check body and folder identities remain stable.
 5. Undo then redo once. Confirm geometry and saved inputs roll back/forward. Save a native .sc file, close, reopen and edit again. Verify Last Settings separately.
@@ -12,3 +12,5 @@ Use a new disposable design. Do not overwrite an existing design during testing.
 8. Check nearby candidate selection, preview cancellation, selection errors, and legacy wheel edit rejection. Verify no temporary features are committed by preview.
 9. Select Help topics; verify hints and whether the native result area is hidden. Open dist/User-Guide.html and verify the drawings enlarge and zoom.
 10. Report screenshots, exact error messages and test output. Do not treat successful fixture tests as proof of all the above GUI interactions.
+
+11. In Create Wheel and Edit Wheel, expand Advanced fit and guide, Motor and travel and CAD output. Verify the fields can be accessed with Preview on and off, and that a saved 0.3.0 configuration can be reopened without the obsolete advanced field.
