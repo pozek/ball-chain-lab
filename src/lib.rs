@@ -226,6 +226,17 @@ fn generate(s:&Spec,v:&Value)->Result<(String,usize),PluginError>{
     control::progress(1.0,"Wheel generated");Ok((name,owned.len()))
 }
 fn topology(s:&Spec)->(&str,bool,bool){(&s.profile,s.hub_h>0.0,s.screw)}
+fn topology_changes(old:&Spec,new:&Spec)->Vec<&'static str>{
+    let mut changes=Vec::new();
+    if old.profile!=new.profile {changes.push("bore profile");}
+    if (old.hub_h>0.0)!=(new.hub_h>0.0) {changes.push("hub enabled/disabled");}
+    if old.screw!=new.screw {changes.push("radial pilot enabled/disabled");}
+    changes
+}
+fn edit_action(v:&Value)->Result<&str,PluginError>{
+    let action=string(v,"edit_action","update")?;
+    if !["update","variant"].contains(&action){return Err(invalid("edit_action","Choose Existing wheel or Create separate variant."));} Ok(action)
+}
 fn update(s:&Spec,v:&Value)->Result<String,PluginError>{
     check_spec(s)?;
     let name=&s.name;let rec=stored(name)?;let before=inspect()?;
@@ -233,7 +244,13 @@ fn update(s:&Spec,v:&Value)->Result<String,PluginError>{
     let owned=rec["feature_ids"].as_array().ok_or_else(||invalid("body_name","Missing wheel feature identities."))?;
     if owned.is_empty(){return Err(invalid("body_name","Missing wheel feature identities."));}verify_features(&before,&before,owned)?;
     let old=calculate(&rec["config"])?;
-    if topology(&old)!=topology(s){return Err(invalid("geometry","Changing bore profile or enabling/disabling a hub or pilot changes feature topology. Use Create Wheel for that variant; the original is unchanged."));}
+    if edit_action(v)?=="variant" {
+        // Explicit opt-in only; generation allocates a unique body and parameter namespace.
+        // No changes to the existing wheel's geometry or stored settings.
+        let (actual,_)=generate(s,v)?;
+        return Ok(actual);
+    }
+    if topology(&old)!=topology(s){return Err(invalid("edit_action",format!("Structural changes: {}. Select Create separate variant above to keep the original and generate the new design, or restore the original structural options.",topology_changes(&old,s).join(", "))));}
     let prefix=rec["prefix"].as_str().ok_or_else(||invalid("body_name","Missing wheel parameter namespace."))?;
     let changes:serde_json::Map<String,Value>=primary(s).into_iter().map(|(key,value,_)|(param_name(prefix,key),json!(value))).collect();
     control::progress(0.3,"Rebuilding wheel parameters");
@@ -259,10 +276,11 @@ impl Guest for Plugin {
             let rec=stored(name)?;if !body_exists(&inspect()?,name){return Err(invalid("bodies","The saved body no longer exists."));}
             let mut config=rec["config"].clone();
             if let Some(fields)=config.as_object_mut(){fields.remove("advanced");}
+            config["edit_action"]=json!("update");
             forms::open("update-wheel",&config.to_string())?;return Ok("null".into());
         }
         let mut s=calculate(&p)?;
-        match entry.as_str(){"calculate"=>{},"generate"=>{let (actual,count)=generate(&s,&p)?;s.report["body"]=json!(actual);s.report["timeline_feature_count"]=json!(count);s.report["timeline_group_verified"]=json!(true);},"update-wheel"=>{let actual=update(&s,&p)?;s.report["body"]=json!(actual);},_=>return Err(invalid("entry","Unknown entry"))}
+        match entry.as_str(){"calculate"=>{},"generate"=>{let (actual,count)=generate(&s,&p)?;s.report["body"]=json!(actual);s.report["timeline_feature_count"]=json!(count);s.report["timeline_group_verified"]=json!(true);},"update-wheel"=>{let action=edit_action(&p)?;let actual=update(&s,&p)?;s.report["body"]=json!(actual);s.report["edit_action"]=json!(action);if action=="variant"{s.report["original_preserved"]=json!(true);}},_=>return Err(invalid("entry","Unknown entry"))}
         Ok(s.report.to_string())
     }
 }
@@ -286,7 +304,7 @@ fn help_text(topic:&str)->&'static str { match topic {
  "clearance"=>"Radial bead clearance is added on both sides: pocket diameter = bead diameter + 2 × clearance. Bore allowance is diametral and is added once to the shaft diameter. Test printed tolerances on your printer.",
  "groove"=>"The open cord channel is calculated from chain pitch, cord diameter and clearance. The cord follows chords, not the circular arc. Wheel thickness must exceed pocket diameter; the groove must not reach the bore.",
  "hub"=>"Shaft diameter plus bore allowance defines the bore. Set hub extension to zero to omit it. The hub must surround the bore and stay inside the pocket ring. D-flat bore uses the measured across-flat span. The optional radial set-screw pilot is unthreaded and requires a tall hub.",
- "editing"=>"Select one wheel created by version 0.3 or later and choose Edit Wheel. Its saved inputs reopen; Update Wheel changes native parameters without deleting the body. Changing bore type or enabling or disabling a hub or pilot requires Create Wheel. Undo and Redo affect the document, not last-used settings.",
+ "editing"=>"Select one wheel created by version 0.3 or later and choose Edit Wheel. Its saved inputs reopen; Update Wheel changes native parameters without deleting the body. For structural changes, choose Create separate variant in the edit form to preserve the original wheel. Undo and Redo affect the document, not last-used settings.",
  "motor"=>"Chain advance per revolution = pocket count × pitch. Divide by full steps per revolution and microsteps per step for nominal travel per pulse. Actual positioning depends on motor, load and missed steps.",
  "limits"=>"Only spherical bead pockets are generated. Oval presets are for approximate sizing. The plugin checks geometry, not torque, strength or safety. Test engagement and retention with a real chain. Keep blind cords away from children.",
  _=>"Select your chain, choose a maximum diameter and enter the shaft size. Read the live recommendation and select an alternative under Wheel option, then enable Preview to inspect the solid. Generate Wheel commits the model. Select a topic for a short explanation. For full-size zoomable drawings, open User-Guide.html from the release folder."
@@ -306,6 +324,18 @@ impl DialogGuest for Plugin {
         }
         match calculate(&v) {
             Ok(s)=>{
+                if entry=="update-wheel" {
+                    let mut edit_hint=if v["edit_action"].as_str()==Some("variant") {
+                        "A new wheel will be generated. The original stays unchanged.".to_string()
+                    } else {"Updates dimensions in place. Use Create separate variant for structural changes.".to_string()};
+                    if v["edit_action"].as_str()!=Some("variant") {
+                        if let Ok(rec)=stored(&s.name) {if let Ok(old)=calculate(&rec["config"]) {
+                            let changes=topology_changes(&old,&s);
+                            if !changes.is_empty(){edit_hint=format!("Structural changes detected: {}. Choose Create separate variant or restore the original options.",changes.join(", "));}
+                        }}
+                    }
+                    patches.insert("edit_action".into(),json!({"hint":edit_hint}));
+                }
                 let hint=summarize(&s,key!="n");
                 patches.insert(key.into(),json!({"hint":hint}));
                 patches.insert("travel".into(),json!({"hint":format!("Nominal travel {:.4} mm per pulse; {:.0} pulses for this travel.",s.report["travel_per_microstep"].as_f64().unwrap_or(0.0),s.report["motor_microsteps_for_travel"].as_f64().unwrap_or(0.0))}));

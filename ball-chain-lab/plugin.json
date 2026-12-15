@@ -1,7 +1,7 @@
 {
   "id": "ball-chain-lab",
   "name": "Ball Chain Lab",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Parametric ball-chain sprockets with saved wheel settings, circular feature patterns and editable mechanical fit.",
   "capabilities": [
     "commands@0.2",
@@ -733,8 +733,25 @@
           "x-solidcraft-icon": "icons/edit.svg",
           "x-solidcraft-field-order": "declared",
           "x-solidcraft-sections": "collapsible",
-          "x-solidcraft-submit-label": "Update Wheel",
+          "x-solidcraft-submit-label": "Apply",
           "properties": {
+            "edit_action": {
+              "type": "string",
+              "title": "Apply changes to",
+              "default": "update",
+              "oneOf": [
+                {
+                  "const": "update",
+                  "title": "Existing wheel"
+                },
+                {
+                  "const": "variant",
+                  "title": "Create separate variant"
+                }
+              ],
+              "description": "Update dimensions in place. To change the bore type or add/remove a hub or pilot, select Create separate variant; the original is preserved.",
+              "x-solidcraft-section": "00 · Edit mode"
+            },
             "preset": {
               "type": "string",
               "title": "Chain preset",

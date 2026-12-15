@@ -12,7 +12,7 @@ cargo build --release --target wasm32-unknown-unknown
 wasm-tools component new target/wasm32-unknown-unknown/release/ball_chain_lab.wasm -o ball-chain-lab/plugin.wasm
 wasm-tools validate ball-chain-lab/plugin.wasm
 if command -v solidcraft-cli >/dev/null; then solidcraft-cli plugin check ball-chain-lab; solidcraft-cli plugin test ball-chain-lab --require-cases; else echo 'SolidCraft CLI missing: host validation not performed.'; fi
-rm -f dist/ball-chain-lab-0.3.1.zip
-(cd ball-chain-lab && zip -r ../dist/ball-chain-lab-0.3.1.zip plugin.json plugin.wasm icons images User-Guide.html)
+rm -f dist/ball-chain-lab-0.3.2.zip
+(cd ball-chain-lab && zip -r ../dist/ball-chain-lab-0.3.2.zip plugin.json plugin.wasm icons images User-Guide.html)
 cp ball-chain-lab/User-Guide.html dist/User-Guide.html
-printf '\nInstallable archive: %s/dist/ball-chain-lab-0.3.1.zip\n' "$PWD"
+printf '\nInstallable archive: %s/dist/ball-chain-lab-0.3.2.zip\n' "$PWD"
