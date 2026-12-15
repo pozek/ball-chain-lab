@@ -1,0 +1,14 @@
+{
+  "entry": "regression-d-hub",
+  "params": {},
+  "expect": {
+    "reply": {
+      "result": {
+        "passed": true
+      }
+    },
+    "model": {
+      "body_count": 2
+    }
+  }
+}

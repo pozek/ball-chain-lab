@@ -152,6 +152,8 @@ fn hub_features(doc:&Value,owned:&[Value],name:&str)->Result<Vec<Value>,PluginEr
     let legacy=format!("{name}-Hub");
     let profile=format!("{name}-Hub-profile");
     let extension=format!("{name}-Hub extension");
+    let fill_profile=format!("{name}-Hub-D-fill-profile");let fill=format!("{name}-Hub D-flat material");
+    let mut has_fill_profile=false;let mut has_fill=false;
     let mut ids=Vec::new();
     let mut has_legacy=false; let mut has_profile=false; let mut has_extension=false;
     for f in rows(doc)? {
@@ -160,10 +162,12 @@ fn hub_features(doc:&Value,owned:&[Value],name:&str)->Result<Vec<Value>,PluginEr
             Some(n) if n==legacy.as_str()=>{if has_legacy{return Err(invalid("hub_h","Duplicate hub feature."));}has_legacy=true;ids.push(f["id"].clone());},
             Some(n) if n==profile.as_str()=>{if has_profile{return Err(invalid("hub_h","Duplicate hub profile."));}has_profile=true;ids.push(f["id"].clone());},
             Some(n) if n==extension.as_str()=>{if has_extension{return Err(invalid("hub_h","Duplicate hub extension."));}has_extension=true;ids.push(f["id"].clone());},
+            Some(n) if n==fill_profile.as_str()=>{if has_fill_profile{return Err(invalid("hub_h","Duplicate hub D-fill sketch."));}has_fill_profile=true;ids.push(f["id"].clone());},
+            Some(n) if n==fill.as_str()=>{if has_fill{return Err(invalid("hub_h","Duplicate hub D-fill feature."));}has_fill=true;ids.push(f["id"].clone());},
             _=>{}
         }
     }
-    if (has_profile!=has_extension)||(has_legacy&&(has_profile||has_extension)){return Err(invalid("hub_h","The recorded hub feature set is incomplete or ambiguous."));}
+    if (has_profile!=has_extension)||(has_fill_profile!=has_fill)||(has_fill&&!has_extension)||(has_legacy&&(has_profile||has_extension||has_fill)){return Err(invalid("hub_h","The recorded hub feature set is incomplete or ambiguous."));}
     Ok(ids)
 }
 fn pilot_features(doc:&Value,owned:&[Value],name:&str)->Result<Vec<Value>,PluginError>{
@@ -201,16 +205,67 @@ fn disabled_with_bore(hub_on:bool,hub_ids:&[Value],pilot_on:bool,pilot_ids:&[Val
     let mut ids=disabled_options(hub_on,hub_ids,pilot_on,pilot_ids);
     if profile==base {ids.extend(bore_ids.iter().cloned());}ids
 }
-fn can_toggle_hub(old:&Spec,new:&Spec)->bool {
-    old.profile=="round" && new.profile=="round" && !old.screw && !new.screw
-}
-fn require_trailing_wheel(doc:&Value,owned:&[Value])->Result<(),PluginError>{
+// Permit a structural edit before later, independently recorded wheel groups,
+// but not before an arbitrary downstream feature. No body or feature is deleted.
+fn structural_scope(doc:&Value,owned:&[Value],name:&str)->Result<Vec<String>,PluginError>{
     let rr=rows(doc)?;
     let first=rr.iter().position(|f|owned.contains(&f["id"])).ok_or_else(||invalid("timeline","The wheel history is missing."))?;
-    if rr.iter().any(|f|f["rolled_back"]==true) || rr[first..].iter().any(|f|!owned.contains(&f["id"])) {
-        return Err(invalid("hub_h","In-place structural changes currently require the selected wheel to be the last uninterrupted feature group, with history at the end. Use Create separate variant if other features follow it."));
+    let last=rr.iter().rposition(|f|owned.contains(&f["id"])).unwrap();
+    if rr.iter().any(|f|f["rolled_back"]==true)||rr[first..=last].iter().any(|f|!owned.contains(&f["id"]))||last-first+1!=owned.len(){
+        return Err(invalid("timeline","Structural edits require an uninterrupted wheel group and history at the end. Use Create separate variant."));
     }
-    Ok(())
+    if last+1==rr.len(){return Ok(Vec::new());}
+    let data=reply("storage.get",json!({}))?;
+    let wheels=data["document"]["wheels"].as_object().ok_or_else(||invalid("timeline","Later history is not owned by independent Ball Chain Lab wheels."))?;
+    let mut later:Vec<String>=Vec::new();let mut pos=last+1;
+    while pos<rr.len(){
+        let mut found:Option<(&String,&Value)>=None;
+        for (other,record) in wheels {
+            if other.as_str()==name||later.contains(other)||!body_exists(doc,other){continue;}
+            if record["feature_ids"].as_array().is_some_and(|ids|ids.contains(&rr[pos]["id"])) {
+                if found.is_some(){return Err(invalid("timeline","Ambiguous ownership of a later wheel feature."));}
+                found=Some((other,record));
+            }
+        }
+        let (other,record)=found.ok_or_else(||invalid("timeline","Unmanaged features follow this wheel. Structural edits are blocked to protect downstream geometry. Use Create separate variant."))?;
+        let ids=record["feature_ids"].as_array().unwrap();let count=ids.len();
+        if count==0||pos+count>rr.len()||rr[pos..pos+count].iter().any(|r|!ids.contains(&r["id"])||has_error(r)&&r["suppressed"]!=true)||!doc["timeline_folders"].as_array().is_some_and(|fs|fs.iter().any(|g|g["id"]==record["folder_id"]&&g["features"].as_array().is_some_and(|xs|xs.len()==count&&ids.iter().all(|id|xs.contains(id))))) {
+            return Err(invalid("timeline","A later wheel group is incomplete or has a failed feature. Use Create separate variant."));
+        }
+        later.push(other.clone());pos+=count;
+    }
+    Ok(later)
+}
+// Start at the selected wheel's next optional feature, or immediately after
+// its last feature (before any later independent wheel). Return to the end
+// before checking folder membership and the complete design.
+fn begin_insert(doc:&Value,owned:&[Value],anchors:&[Value])->Result<bool,PluginError>{
+    let rr=rows(doc)?;
+    let end=rr.iter().rposition(|f|owned.contains(&f["id"])).ok_or_else(||invalid("timeline","Missing insertion anchor."))?+1;
+    let pos=rr.iter().position(|f|anchors.contains(&f["id"])).unwrap_or(end);
+    if pos<rr.len(){call("timeline.roll_to",json!({"position":pos}))?;Ok(true)}else{Ok(false)}
+}
+fn end_insert(rolled:bool)->Result<(),PluginError>{if rolled{call("timeline.roll_to",json!({}))?;}Ok(())}
+fn verify_option_order(doc:&Value,hub:&[Value],bore:&[Value],pilot:&[Value])->Result<(),PluginError>{
+    let rr=rows(doc)?;
+    for (up,down) in [(hub,bore),(hub,pilot),(bore,pilot)] {
+        if let (Some(a),Some(b))=(rr.iter().rposition(|f|up.contains(&f["id"])),rr.iter().position(|f|down.contains(&f["id"]))) {
+            if a>=b{return Err(invalid("timeline","The hub must precede the bore correction and the radial pilot. Use Create separate variant for an incompatible history."));}
+        }
+    }Ok(())
+}
+fn closed_measure(name:&str)->Result<Value,PluginError>{
+    let m=reply("inspect.measure",json!({"bodies":[name]}))?;
+    let b=m["bodies"].as_array().and_then(|a|a.first()).ok_or_else(||invalid("geometry","Missing body measurement."))?;
+    if b["closed"]!=true||!b["volume_mm3"].as_f64().is_some_and(|x|x.is_finite()&&x>0.0){return Err(invalid("geometry",format!("{} is not a measurable closed solid.",name)));}
+    for k in ["min","max"]{for i in 0..3{if !b["bbox"][k][i].as_f64().is_some_and(|x|x.is_finite()){return Err(invalid("geometry","Missing body bounds."));}}}
+    Ok(b.clone())
+}
+fn verify_unchanged_measure(name:&str,old:&Value)->Result<(),PluginError>{
+    let new=closed_measure(name)?;
+    let vol=old["volume_mm3"].as_f64().unwrap();
+    if (new["volume_mm3"].as_f64().unwrap()-vol).abs()>0.01_f64.max(vol*1e-7){return Err(invalid("geometry",format!("A later wheel changed volume: {name}")));}
+    for k in ["min","max"]{for i in 0..3{if (new["bbox"][k][i].as_f64().unwrap()-old["bbox"][k][i].as_f64().unwrap()).abs()>0.001{return Err(invalid("geometry",format!("A later wheel changed bounds: {name}")));}}}Ok(())
 }
 fn same_body_names(before:&Value,after:&Value)->bool{
     match (before["bodies"].as_array(),after["bodies"].as_array()){
@@ -326,24 +381,31 @@ fn edit_action(v:&Value)->Result<&str,PluginError>{
     let action=string(v,"edit_action","update")?;
     if !["update","variant"].contains(&action){return Err(invalid("edit_action","Choose Existing wheel or Create separate variant."));} Ok(action)
 }
-fn add_annular_hub(name:&str,prefix:&str,before:&Value,owned:&mut Vec<Value>,folder:&Value)->Result<Vec<Value>,PluginError>{
+fn add_annular_hub(name:&str,prefix:&str,base:&str,before:&Value,owned:&mut Vec<Value>,folder:&Value,anchors:&[Value])->Result<Vec<Value>,PluginError>{
     let p=|k:&str|param_name(prefix,k);
     let sketch=format!("{name}-Hub-profile");
     let feature=format!("{name}-Hub extension");
-    if rows(before)?.iter().any(|f|f["name"].as_str()==Some(sketch.as_str())||f["name"].as_str()==Some(feature.as_str())){
+    let fill_sketch=format!("{name}-Hub-D-fill-profile");let fill_feature=format!("{name}-Hub D-flat material");
+    if rows(before)?.iter().any(|f|[&sketch,&feature,&fill_sketch,&fill_feature].iter().any(|n|f["name"].as_str()==Some(n.as_str()))){
         return Err(invalid("hub_h","A feature already uses the reserved hub name."));
     }
     if folder.is_null(){return Err(invalid("timeline","The wheel's feature folder is missing."));}
     // The annular section starts 0.1 mm inside the wheel to provide a volumetric
     // overlap for Join. The existing through-bore remains open; no new bore cut.
     let ids_before=feature_ids(before)?;
+    let rolled=begin_insert(before,owned,anchors)?;
     call("sketch.create",json!({"name":sketch,"plane":{"origin":[0,0,0],"x_dir":[1,0,0],"y_dir":[0,0,1]}}))?;
     call("sketch.rectangle.two_point",json!({"p0":[format!("{} / 2",p("bore")),format!("{} - 0.1 mm",p("width"))],"p1":[format!("{} / 2",p("hub_d")),format!("{} + {}",p("width"),p("hub_h"))]}))?;
     call("sketch.finish",json!({}))?;
     call("solid.revolve",json!({"sketch":sketch,"axis":"Z","angle":360,"operation":"join","targets":[name],"name":feature}))?;
+    // The annular Join has a round inner wall. For a native D bore, extend
+    // its original flat material into the new hub before any round override.
+    if base=="d-flat"{join_d_segment(name,prefix,&fill_sketch,&fill_feature,&format!("{} + {}",p("width"),p("hub_h")))?;}
+    end_insert(rolled)?;
     let after=inspect()?;
     let added:Vec<Value>=feature_ids(&after)?.into_iter().filter(|id|!ids_before.contains(id)).collect();
-    if added.len()!=2 || hub_features(&after,&added,name)?.len()!=2 {return Err(invalid("hub_h","The host did not return the expected hub sketch and revolve features."));}
+    let expected=if base=="d-flat"{4}else{2};
+    if added.len()!=expected || hub_features(&after,&added,name)?.len()!=expected {return Err(invalid("hub_h","The host did not return the expected hub sketch and revolve features."));}
     verify_features(before,&after,&added)?;
     call("timeline.move_to_group",json!({"features":added,"group":folder}))?;
     owned.extend(added.iter().cloned());
@@ -358,7 +420,9 @@ fn add_pilot(name:&str,prefix:&str,before:&Value,owned:&mut Vec<Value>,folder:&V
     if rows(before)?.iter().any(|f|f["name"].as_str()==Some(feature.as_str())){return Err(invalid("screw","A feature already uses the reserved radial pilot name."));}
     if folder.is_null(){return Err(invalid("timeline","The wheel's feature folder is missing."));}
     let ids_before=feature_ids(before)?;
+    let rolled=begin_insert(before,owned,&[])?;
     cut_pilot(name,prefix)?;
+    end_insert(rolled)?;
     let after=inspect()?;
     let added:Vec<Value>=feature_ids(&after)?.into_iter().filter(|id|!ids_before.contains(id)).collect();
     if added.len()!=1 || pilot_features(&after,&added,name)?.len()!=1 {return Err(invalid("screw","The host did not return the expected radial pilot feature."));}
@@ -381,19 +445,9 @@ fn check_fill_wall(s:&Spec)->Result<(),PluginError>{
         return Err(invalid("shaft_profile","D-flat material correction needs more than 0.05 mm of surrounding wall. Increase the wheel or hub diameter."));
     }Ok(())
 }
-fn add_bore_override(name:&str,prefix:&str,base:&str,before:&Value,owned:&mut Vec<Value>,folder:&Value,pilot_ids:&[Value])->Result<Vec<Value>,PluginError>{
-    if folder.is_null(){return Err(invalid("timeline","The wheel's feature folder is missing."));}
+// Join the circular segment using the same tested sketch primitives as 0.3.5.
+fn join_d_segment(name:&str,prefix:&str,sketch:&str,feature:&str,height:&str)->Result<(),PluginError>{
     let p=|k:&str|param_name(prefix,k);
-    let reserved=[format!("{name}-D-fill-profile"),format!("{name}-D-flat material"),format!("{name}-Round bore override")];
-    if rows(before)?.iter().any(|f|reserved.iter().any(|n|f["name"].as_str()==Some(n.as_str()))){return Err(invalid("shaft_profile","A feature already uses a reserved bore correction name."));}
-    let ids_before=feature_ids(before)?;
-    // Insert before a recorded pilot, including a suppressed one. A pilot
-    // must always cut AFTER any D-flat material has been restored.
-    let pilot_pos=rows(before)?.iter().position(|f|pilot_ids.contains(&f["id"]));
-    if let Some(pos)=pilot_pos {call("timeline.roll_to",json!({"position":pos}))?;}
-    let height=format!("{} + {}",p("width"),p("hub_h"));
-    if base=="round" {
-        let sketch=&reserved[0];
         call("sketch.create",json!({"name":sketch,"plane":{"origin":[0,0,0],"x_dir":[1,0,0],"y_dir":[0,1,0]}}))?;
         let r=format!("({} / 2 + 0.05 mm)",p("bore"));
         let x=format!("({} + {} - {} / 2)",p("flat_span"),p("fit"),p("bore"));
@@ -406,11 +460,25 @@ fn add_bore_override(name:&str,prefix:&str,base:&str,before:&Value,owned:&mut Ve
         call("sketch.arc.three_point",json!({"start":points[0],"end":points[1],"through":points[2]}))?;
         call("sketch.line",json!({"points":[points[1],points[0]]}))?;
         call("sketch.finish",json!({}))?;
-        call("solid.extrude",json!({"sketch":sketch,"distance":height,"operation":"join","targets":[name],"name":reserved[1]}))?;
+        call("solid.extrude",json!({"sketch":sketch,"distance":height,"operation":"join","targets":[name],"name":feature}))?;
+    Ok(())
+}
+fn add_bore_override(name:&str,prefix:&str,base:&str,before:&Value,owned:&mut Vec<Value>,folder:&Value,pilot_ids:&[Value])->Result<Vec<Value>,PluginError>{
+    if folder.is_null(){return Err(invalid("timeline","The wheel's feature folder is missing."));}
+    let p=|k:&str|param_name(prefix,k);
+    let reserved=[format!("{name}-D-fill-profile"),format!("{name}-D-flat material"),format!("{name}-Round bore override")];
+    if rows(before)?.iter().any(|f|reserved.iter().any(|n|f["name"].as_str()==Some(n.as_str()))){return Err(invalid("shaft_profile","A feature already uses a reserved bore correction name."));}
+    let ids_before=feature_ids(before)?;
+    // Insert before a recorded pilot, including a suppressed one. A pilot
+    // must always cut AFTER any D-flat material has been restored.
+    let rolled=begin_insert(before,owned,pilot_ids)?;
+    let height=format!("{} + {}",p("width"),p("hub_h"));
+    if base=="round" {
+        join_d_segment(name,prefix,&reserved[0],&reserved[1],&height)?;
     }else{
         call("solid.cylinder",json!({"diameter":p("bore"),"height":format!("{height} + 2 mm"),"base":[0,0,-1],"operation":"cut","targets":[name],"name":reserved[2]}))?;
     }
-    if pilot_pos.is_some(){call("timeline.roll_to",json!({}))?;}
+    end_insert(rolled)?;
     let after=inspect()?;
     let added:Vec<Value>=feature_ids(&after)?.into_iter().filter(|id|!ids_before.contains(id)).collect();
     let mut total=owned.clone();total.extend(added.iter().cloned());
@@ -444,60 +512,53 @@ fn update(s:&Spec,v:&Value)->Result<String,PluginError>{
         return Ok(actual);
     }
     let toggle=old_on!=new_on;
-    let pilot_toggle=old.screw!=s.screw;
-    // Keep hub and pilot transitions separate: a dormant pilot may precede a later
-    // hub Join in the timeline, and enabling it there would not cut the new hub.
-    let bore_toggle=old.profile!=s.profile;
-    if (bore_toggle&&(toggle||pilot_toggle))||(toggle&&(!can_toggle_hub(&old,s)||!bore_ids.is_empty()||base!="round")) {
-        return Err(invalid("edit_action",format!("Structural changes: {}. Saved hub {:.2} mm; requested hub {:.2} mm. Change bore profile, hub and pilot in separate edits. Hub toggles on a wheel with an alternative bore still require Create separate variant.",topology_changes(&old,s).join(", "),old.hub_h,s.hub_h)));
-    }
-    if toggle || pilot_toggle || bore_toggle {require_trailing_wheel(&before,&owned)?;}
-    if base=="round"&&s.profile=="d-flat"{check_fill_wall(s)?;}
-    if bore_toggle&&!bore_ids.is_empty() {
-        let rr=rows(&before)?;
-        let first=rr.iter().position(|f|bore_ids.contains(&f["id"])).ok_or_else(||invalid("shaft_profile","Missing correction features."))?;
-        let last=rr.iter().rposition(|f|bore_ids.contains(&f["id"])).unwrap();
-        if rr.iter().enumerate().any(|(i,f)|(i>first&&hub_ids.contains(&f["id"]))||(i<last&&pilot_ids.contains(&f["id"]))){return Err(invalid("shaft_profile","The bore correction must follow the hub and precede the radial pilot. Use Create separate variant."));}
-    }
-    if bore_toggle&&bore_ids.is_empty()&&!pilot_ids.is_empty(){
-        let rr=rows(&before)?;let pos=rr.iter().position(|f|pilot_ids.contains(&f["id"])).unwrap();
-        if rr.iter().enumerate().any(|(i,f)|i>pos&&hub_ids.contains(&f["id"])){return Err(invalid("shaft_profile","The recorded pilot precedes a later hub. Use Create separate variant."));}
-    }
-    if pilot_toggle && s.screw && !pilot_ids.is_empty() {
-        let rr=rows(&before)?;
-        let pilot_pos=rr.iter().position(|f|pilot_ids.contains(&f["id"])).ok_or_else(||invalid("screw","Missing pilot feature."))?;
-        if rr.iter().enumerate().any(|(i,f)|i>pilot_pos&&hub_ids.contains(&f["id"])){
-            return Err(invalid("screw","The saved pilot precedes a later hub feature. Use Create separate variant to avoid cutting the wrong geometry."));
-        }
-    }
+    let structural=toggle||old.screw!=s.screw||old.profile!=s.profile;
+    let later=if structural{structural_scope(&before,&owned,name)?}else{Vec::new()};
+    verify_option_order(&before,&hub_ids,&bore_ids,&pilot_ids)?;
+    // D material must have an overlap into the surrounding wall. A native
+    // D-bore hub added in this release also owns a D segment (four features).
+    if (base=="round"&&s.profile=="d-flat")||(base=="d-flat"&&new_on&&(hub_ids.is_empty()||hub_ids.len()==4)){check_fill_wall(s)?;}
+    let mut later_measurements=Vec::new();
+    for other in &later {later_measurements.push((other.clone(),closed_measure(other)?));}
     let prefix=rec["prefix"].as_str().ok_or_else(||invalid("body_name","Missing wheel parameter namespace."))?;
-    // Suppress before setting a zero height; restore only after dimensions are set.
-    if pilot_toggle&&!s.screw {call("timeline.suppress",json!({"features":pilot_ids,"suppressed":true}))?;}
+    // Suspend downstream optional features in reverse order. Then apply all
+    // dimensions once and restore/create them in geometric dependency order.
+    // The host plugin edit transaction is responsible for rolling back failures.
+    if structural&&old.screw {call("timeline.suppress",json!({"features":pilot_ids,"suppressed":true}))?;}
+    if structural&&old.profile!=base {call("timeline.suppress",json!({"features":bore_ids,"suppressed":true}))?;}
     if toggle&&!new_on {call("timeline.suppress",json!({"features":hub_ids,"suppressed":true}))?;}
-    if bore_toggle&&s.profile==base {call("timeline.suppress",json!({"features":bore_ids,"suppressed":true}))?;}
     let changes:serde_json::Map<String,Value>=primary(s).into_iter().map(|(key,value,_)|(param_name(prefix,key),json!(value))).collect();
     control::progress(0.3,"Rebuilding wheel parameters");
     call("parameters.change",json!({"changes":changes}))?;
     if toggle&&new_on {
-        control::progress(0.6,"Enabling hub on the existing wheel");
-        if hub_ids.is_empty(){let current=inspect()?;hub_ids=add_annular_hub(name,prefix,&current,&mut owned,&rec["folder_id"])?;}
+        control::progress(0.5,"Enabling hub on the existing wheel");
+        if hub_ids.is_empty(){let current=inspect()?;let anchors:Vec<Value>=bore_ids.iter().chain(pilot_ids.iter()).cloned().collect();hub_ids=add_annular_hub(name,prefix,base,&current,&mut owned,&rec["folder_id"],&anchors)?;}
         else{call("timeline.suppress",json!({"features":hub_ids,"suppressed":false}))?;}
     }
-    if bore_toggle&&s.profile!=base {
-        control::progress(0.65,"Changing shaft profile on the existing wheel");
+    if structural&&s.profile!=base {
+        control::progress(0.65,"Applying shaft profile on the existing wheel");
         if bore_ids.is_empty(){let current=inspect()?;bore_ids=add_bore_override(name,prefix,base,&current,&mut owned,&rec["folder_id"],&pilot_ids)?;}
         else{call("timeline.suppress",json!({"features":bore_ids,"suppressed":false}))?;}
     }
-    if pilot_toggle&&s.screw {
+    if structural&&s.screw {
         control::progress(0.75,"Enabling radial pilot on the existing wheel");
         if pilot_ids.is_empty(){let current=inspect()?;pilot_ids=add_pilot(name,prefix,&current,&mut owned,&rec["folder_id"])?;}
         else{call("timeline.suppress",json!({"features":pilot_ids,"suppressed":false}))?;}
     }
     let after=inspect()?;
     verify_feature_states(&before,&after,&owned,&disabled_with_bore(new_on,&hub_ids,s.screw,&pilot_ids,&s.profile,base,&bore_ids))?;
-    // Check final ordering as well: grouping must not move a correction after a pilot.
-    if !bore_ids.is_empty(){let rr=rows(&after)?;let first=rr.iter().position(|f|bore_ids.contains(&f["id"])).unwrap();let last=rr.iter().rposition(|f|bore_ids.contains(&f["id"])).unwrap();if rr.iter().enumerate().any(|(i,f)|(i>first&&hub_ids.contains(&f["id"]))||(i<last&&pilot_ids.contains(&f["id"]))){return Err(invalid("shaft_profile","Host reordered the hub, bore correction or pilot unexpectedly."));}}
+    verify_option_order(&after,&hub_ids,&bore_ids,&pilot_ids)?;
     if !body_exists(&after,name)||!same_body_names(&before,&after){return Err(invalid("geometry","The rebuilt wheel body is missing or the set of body names has changed."));}
+    if structural {
+        let final_later=structural_scope(&after,&owned,name)?;
+        if final_later!=later{return Err(invalid("timeline","The set or order of later wheel groups changed."));}
+        let old_foreign:Vec<Value>=rows(&before)?.iter().filter(|f|!owned.contains(&f["id"])).map(|f|json!([f["id"],f["suppressed"],f["rolled_back"],f["error"]])).collect();
+        let new_foreign:Vec<Value>=rows(&after)?.iter().filter(|f|!owned.contains(&f["id"])).map(|f|json!([f["id"],f["suppressed"],f["rolled_back"],f["error"]])).collect();
+        if old_foreign!=new_foreign{return Err(invalid("timeline","Unrelated history changed during the structural edit."));}
+        let b=closed_measure(name)?;let height=b["bbox"]["max"][2].as_f64().unwrap()-b["bbox"]["min"][2].as_f64().unwrap();
+        if (height-s.w-s.hub_h).abs()>0.05{return Err(invalid("geometry","The rebuilt wheel has an unexpected axial height."));}
+        for (other,measurement) in &later_measurements{verify_unchanged_measure(other,measurement)?;}
+    }
     let mut record=rec;record["feature_ids"]=json!(owned);record["config"]=full_config(v,name);record["report"]=s.report.clone();save_record(name,record)?;
     user_storage::set("last-wheel",&full_config(v,name).to_string())?;
     control::progress(1.0,"Wheel updated");Ok(name.clone())
@@ -611,6 +672,64 @@ fn regression_bore(v:&Value)->Result<Value,PluginError>{
     let _=measure_height(&name,if hub{16.0}else{8.0},2.0*calculate(&cfg)?.r)?;
     Ok(json!({"passed":true,"body":name,"start_d_flat":start_d,"hub":hub,"appended_hub":appended,"pilot":pilot,"volume_delta_mm3":delta,"expected_delta_mm3":expected}))
 }
+fn regression_combined(v:&Value)->Result<Value,PluginError>{
+    let doc=inspect()?;
+    if !rows(&doc)?.is_empty()||!doc["bodies"].as_array().is_some_and(|a|a.is_empty()){return Err(invalid("regression","Run the regression only in an empty scratch design."));}
+    let start_d=v["start_d_flat"].as_bool().unwrap_or(false);
+    let start_hub=v["start_with_hub"].as_bool().unwrap_or(false);
+    let prior_override=v["prior_override"].as_bool().unwrap_or(false);
+    let earlier=v["earlier_wheel"].as_bool().unwrap_or(false);
+    let native=if start_d{"d-flat"}else{"round"};let alternate=if start_d{"round"}else{"d-flat"};
+    let mut cfg=json!({"body_name":"BCL-Combined","shaft_profile":native,"flat_span":3.5,"shaft":5.0,"hub_h":if start_hub{8.0}else{0.0},"hub_d":16.0,"screw":start_hub,"screw_d":2.5});
+    let (name,_)=generate(&calculate(&cfg)?,&cfg)?;cfg["body_name"]=json!(name);
+    // Exercise inserting a hub before an already recorded bore correction.
+    if prior_override{cfg["shaft_profile"]=json!(alternate);update(&calculate(&cfg)?,&cfg)?;cfg["shaft_profile"]=json!(native);update(&calculate(&cfg)?,&cfg)?;}
+    let initial=cfg.clone();let initial_measure=closed_measure(&name)?;
+    let original_ids=stored(&name)?["feature_ids"].as_array().cloned().ok_or_else(||invalid("regression","Missing original IDs."))?;
+    let mut final_cfg=initial.clone();final_cfg["shaft_profile"]=json!(alternate);final_cfg["hub_h"]=json!(if start_hub{0.0}else{8.0});final_cfg["screw"]=json!(!start_hub);
+    let mut reference=final_cfg.clone();reference["body_name"]=json!("BCL-Fresh-Reference");
+    let ref_before=if earlier{Some(generate(&calculate(&reference)?,&reference)?.0)}else{None};
+    update(&calculate(&final_cfg)?,&final_cfg)?;
+    let edited=closed_measure(&name)?;
+    let edited_ids=stored(&name)?["feature_ids"].as_array().cloned().ok_or_else(||invalid("regression","Missing edited IDs."))?;
+    let ref_name=match ref_before{Some(name)=>name,None=>generate(&calculate(&reference)?,&reference)?.0};
+    let expected=closed_measure(&ref_name)?;
+    let actual_v=edited["volume_mm3"].as_f64().unwrap();let expected_v=expected["volume_mm3"].as_f64().unwrap();
+    if (actual_v-expected_v).abs()>1.5_f64.max(expected_v*0.0005){return Err(invalid("regression",format!("Combined edited volume {actual_v:.3} does not match fresh geometry {expected_v:.3}.")));}
+    for key in ["min","max"]{for i in 0..3{if (edited["bbox"][key][i].as_f64().unwrap()-expected["bbox"][key][i].as_f64().unwrap()).abs()>0.05{return Err(invalid("regression","Combined edited bounds differ from the fresh reference."));}}}
+    // With the reference now following the edited wheel, exercise roundtrip
+    // without recreating either body, including restoration of dormant options.
+    update(&calculate(&initial)?,&initial)?;
+    if (measure_volume(&name)?-initial_measure["volume_mm3"].as_f64().unwrap()).abs()>1.0{return Err(invalid("regression","Combined roundtrip did not restore original volume."));}
+    update(&calculate(&final_cfg)?,&final_cfg)?;
+    if (measure_volume(&name)?-actual_v).abs()>1.0{return Err(invalid("regression","Combined reactivation did not restore edited volume."));}
+    verify_unchanged_measure(&ref_name,&expected)?;
+    let rec=stored(&name)?;let ids=rec["feature_ids"].as_array().ok_or_else(||invalid("regression","Missing final feature IDs."))?;
+    if !original_ids.iter().all(|id|ids.contains(id))||ids!=&edited_ids||rec["config"]["shaft_profile"]!=alternate||rec["config"]["screw"]!=json!(!start_hub)||rec["config"]["hub_h"]!=final_cfg["hub_h"]{return Err(invalid("regression","Combined edit lost feature IDs or saved values."));}
+    Ok(json!({"passed":true,"start_d_flat":start_d,"start_with_hub":start_hub,"prior_override":prior_override,"earlier_wheel":earlier,"edited_volume_mm3":actual_v,"fresh_volume_mm3":expected_v}))
+}
+// Specifically validate the new D-shaped annular hub, without a round
+// override masking an incorrectly round hub. Compare to a native D wheel.
+fn regression_d_hub()->Result<Value,PluginError>{
+    let doc=inspect()?;if !rows(&doc)?.is_empty(){return Err(invalid("regression","Run in an empty scratch design."));}
+    let mut cfg=json!({"body_name":"BCL-D-Hub","shaft_profile":"d-flat","flat_span":3.5,"shaft":5.0,"hub_h":0.0,"hub_d":16.0});
+    let (name,_)=generate(&calculate(&cfg)?,&cfg)?;cfg["body_name"]=json!(name);
+    let first=closed_measure(&name)?;cfg["hub_h"]=json!(8.0);cfg["screw"]=json!(true);update(&calculate(&cfg)?,&cfg)?;
+    let mut reference=cfg.clone();reference["body_name"]=json!("BCL-D-Hub-Reference");let (ref_name,_)=generate(&calculate(&reference)?,&reference)?;
+    let edited=measure_volume(&name)?;let fresh=measure_volume(&ref_name)?;if (edited-fresh).abs()>1.5_f64.max(fresh*0.0005){return Err(invalid("regression","D-shaped appended hub does not match native D geometry."));}
+    cfg["screw"]=json!(false);cfg["hub_h"]=json!(0.0);update(&calculate(&cfg)?,&cfg)?;if (measure_volume(&name)?-first["volume_mm3"].as_f64().unwrap()).abs()>1.0{return Err(invalid("regression","Removing the D hub did not restore original volume."));}
+    Ok(json!({"passed":true,"edited_volume_mm3":edited,"fresh_volume_mm3":fresh}))
+}
+fn regression_foreign()->Result<Value,PluginError>{
+    let doc=inspect()?;if !rows(&doc)?.is_empty(){return Err(invalid("regression","Run in an empty scratch design."));}
+    let mut cfg=json!({"body_name":"BCL-Guard","hub_h":0.0});let (name,_)=generate(&calculate(&cfg)?,&cfg)?;cfg["body_name"]=json!(name);
+    call("solid.cylinder",json!({"diameter":5,"height":5,"base":[60,0,0],"operation":"new","body_name":"Foreign","name":"Foreign feature"}))?;
+    let before=inspect()?;let body=closed_measure(&name)?;let old_record=stored(&name)?;
+    cfg["hub_h"]=json!(8.0);
+    if update(&calculate(&cfg)?,&cfg).is_ok(){return Err(invalid("regression","Unmanaged history was incorrectly accepted."));}
+    let after=inspect()?;if feature_ids(&before)?!=feature_ids(&after)?||!same_body_names(&before,&after)||stored(&name)?!=old_record{return Err(invalid("regression","Rejected structural edit changed the design."));}
+    verify_unchanged_measure(&name,&body)?;Ok(json!({"passed":true}))
+}
 impl Guest for Plugin {
     fn execute(entry:String,params:String)->Result<String,PluginError>{
         let mut p:Value=serde_json::from_str(&params).map_err(|e|invalid("params",e))?;
@@ -618,6 +737,9 @@ impl Guest for Plugin {
         if entry=="regression-edit" {return Ok(regression_edit(&p)?.to_string());}
         if entry=="regression-pilot" {return Ok(regression_pilot(&p)?.to_string());}
         if entry=="regression-bore" {return Ok(regression_bore(&p)?.to_string());}
+        if entry=="regression-combined" {return Ok(regression_combined(&p)?.to_string());}
+        if entry=="regression-d-hub" {return Ok(regression_d_hub()?.to_string());}
+        if entry=="regression-foreign" {return Ok(regression_foreign()?.to_string());}
         if entry=="last-settings" {
             let config=user_storage::get("last-wheel")?.ok_or_else(||invalid("settings","Generate a wheel first to save your last settings."))?;
             let mut config:Value=serde_json::from_str(&config).map_err(|e|invalid("settings",e))?;
@@ -668,7 +790,7 @@ fn help_text(topic:&str)->&'static str { match topic {
  "clearance"=>"Radial bead clearance is added on both sides: pocket diameter = bead diameter + 2 × clearance. Bore allowance is diametral and is added once to the shaft diameter. Test printed tolerances on your printer.",
  "groove"=>"The open cord channel is calculated from chain pitch, cord diameter and clearance. The cord follows chords, not the circular arc. Wheel thickness must exceed pocket diameter; the groove must not reach the bore.",
  "hub"=>"Shaft diameter plus bore allowance defines the bore. Set hub extension to zero to omit it. The hub must surround the bore and stay inside the pocket ring. D-flat bore uses the measured across-flat span. The optional radial set-screw pilot is unthreaded and requires a tall hub.",
- "editing"=>"Select one wheel created by version 0.3 or later and choose Edit Wheel. Its saved inputs reopen; Update Wheel changes native parameters without deleting the body. Round-bore hubs without a pilot and radial pilots on existing hubs can be enabled or disabled in separate edits on the last uninterrupted wheel group. Bore profile changes are supported on the last wheel group in a separate edit. Hub toggles after a bore correction still require Create separate variant. Undo and Redo affect the document, not last-used settings.",
+ "editing"=>"Select one wheel created by version 0.3 or later and choose Edit Wheel. Its saved inputs reopen; Update Wheel changes native parameters without deleting the body. Hub, shaft profile and radial pilot can be changed together. Structural edits require an uninterrupted wheel group; later independently recorded Ball Chain Lab wheels are checked for unchanged bounds and volume. Unmanaged later features require Create separate variant. Undo and Redo affect the document, not last-used settings.",
  "motor"=>"Chain advance per revolution = pocket count × pitch. Divide by full steps per revolution and microsteps per step for nominal travel per pulse. Actual positioning depends on motor, load and missed steps.",
  "limits"=>"Only spherical bead pockets are generated. Oval presets are for approximate sizing. The plugin checks geometry, not torque, strength or safety. Test engagement and retention with a real chain. Keep blind cords away from children.",
  _=>"Select your chain, choose a maximum diameter and enter the shaft size. Read the live recommendation and select an alternative under Wheel option, then enable Preview to inspect the solid. Generate Wheel commits the model. Select a topic for a short explanation. For full-size zoomable drawings, open User-Guide.html from the release folder."
@@ -691,14 +813,13 @@ impl DialogGuest for Plugin {
                 if entry=="update-wheel" {
                     let mut edit_hint=if v["edit_action"].as_str()==Some("variant") {
                         "A new wheel will be generated. The original stays unchanged.".to_string()
-                    } else {"Update the existing wheel. Hub, radial pilot and bore profile changes are supported in separate edits on the last wheel group.".to_string()};
+                    } else {"Update the existing wheel. Hub, radial pilot and bore profile can change together when the history passes validation.".to_string()};
                     if v["edit_action"].as_str()!=Some("variant") {
                         if let Ok(rec)=stored(&s.name) {if let Ok(old)=calculate(&rec["config"]) {
                             let changes=topology_changes(&old,&s);
                             patches.insert("hub_h".into(),json!({"hint":format!("Saved hub: {:.2} mm. Requested: {:.2} mm.",old.hub_h,s.hub_h)}));
                             if !changes.is_empty(){
-                                if changes.len()==1 && (old.profile!=s.profile || (((old.hub_h>0.0)!=(s.hub_h>0.0))&&can_toggle_hub(&old,&s)) || old.screw!=s.screw){edit_hint="Structural transition requested. Supported on the last uninterrupted wheel group; the existing body will be updated if validation passes.".into();}
-                                else{edit_hint=format!("Structural changes detected: {}. Choose Create separate variant or restore the original options.",changes.join(", "));}
+                                edit_hint=format!("Structural changes: {}. The existing wheel will be rebuilt in dependency order if the history and geometry pass validation.",changes.join(", "));
                             }
                         }}
                     }

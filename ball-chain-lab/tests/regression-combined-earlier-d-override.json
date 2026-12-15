@@ -1,0 +1,23 @@
+{
+  "entry": "regression-combined",
+  "params": {
+    "start_d_flat": true,
+    "start_with_hub": false,
+    "prior_override": true,
+    "earlier_wheel": true
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "passed": true,
+        "start_d_flat": true,
+        "start_with_hub": false,
+        "prior_override": true,
+        "earlier_wheel": true
+      }
+    },
+    "model": {
+      "body_count": 2
+    }
+  }
+}

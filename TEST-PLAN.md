@@ -1,31 +1,30 @@
-# SolidCraft 0.65.0 — manual acceptance tests
+# Ball Chain Lab 0.4.0 — SolidCraft 0.65.0 acceptance tests
 
-Use a new disposable design. Do not overwrite an existing design during testing.
+Use disposable designs or copies, and keep the v0.3.5 package. Stop on any failed fixture. Do not overwrite your production design.
 
-1. Run build.sh: Rust, WASM validation, plugin check, all test fixtures. Stop on failure.
-2. Install 0.3.5. Create default wheel (4.5 x 6, maximum envelope 35 mm): 15 pockets, pitch diameter about 28.86 mm. Confirm one body, one circular feature pattern and a timeline folder containing only its features; collapse it if expanded.
-3. Create another wheel in the same design; confirm unique names/parameter namespaces and separate folders. Move a wheel away to inspect it if bodies overlap at the origin.
-4. Select the first wheel > Edit Wheel. Confirm original input values. Change target to 40 mm maximum envelope, then thickness to 10 mm. Update: verify actual pocket count, measured diameter and thickness; second wheel must not change. Check body and folder identities remain stable.
-5. Undo then redo once. Confirm geometry and saved inputs roll back/forward. Save a native .sc file, close, reopen and edit again. Verify Last Settings separately.
-6. Create a D-flat bore with measured shaft dimensions and sufficient hub height. Inspect cross section. Create a hub with radial pilot and verify pilot reaches bore; no thread expected. Edit dimensions without toggling topology. Profile conversion is tested separately below. For D-flat or pilot wheels, hub toggles are still refused.
-7. Reject an impossible diameter, overlapping pockets and groove interference. Verify a failed edit preserves the original body and unrelated features. Test a high pocket count for time limits.
-8. Check nearby candidate selection, preview cancellation, selection errors, and legacy wheel edit rejection. Verify no temporary features are committed by preview.
-9. Select Help topics; verify hints and whether the native result area is hidden. Open dist/User-Guide.html and verify the drawings enlarge and zoom.
-10. Report screenshots, exact error messages and test output. Do not treat successful fixture tests as proof of all the above GUI interactions.
+## Automated gate
 
-11. In Create Wheel and Edit Wheel, expand Advanced fit and guide, Motor and travel and CAD output. Verify the fields can be accessed with Preview on and off, and that a saved 0.3.0 configuration can be reopened without the obsolete advanced field.
+1. Run `build.sh` with SolidCraft CLI 0.65.0; require Rust/WASM success, plugin check, and 40 passed / 0 failed / 0 skipped.
+2. The 31 earlier tests must still pass. The nine new fixtures compare edited and freshly generated solids, roundtrip the options, check feature IDs and saved inputs, exercise earlier-wheel insertion, and verify an unmanaged downstream feature blocks a structural edit without a change.
+3. Install only after passing. Confirm plugin version 0.4.0 in SolidCraft.
 
-12. In Edit Wheel, change the bore profile. Select Create separate variant and Apply; verify two bodies with distinct parameter namespaces and folders, the original settings unchanged, and the variant independently editable. Undo must remove only the new variant. Reopen Edit Wheel on either body and verify saved inputs.
+## GUI: combined edits
 
-13. In a new design, create a round-bore wheel with Hub extension = 0 mm and pilot off. Edit, change only diameter from 35 to 45 mm. Apply. Verify 20 pockets, same body. Reopen, set only Hub extension to 8 mm. Apply. Verify one body, 16 mm total height, through-bore remains open. Undo/redo. Reopen, set extension to 0; verify total height 8 mm. Reopen, set extension to 6 mm; verify 14 mm total height. Original blank, bore and pocket feature IDs must be preserved; hub features stay in the wheel folder.
-14. Repeat on a wheel initially created with an 8 mm cylindrical hub. Try changing a hub on an older wheel followed by a separate feature; it must refuse without modifying the design. Test variant creation separately.
-15. On 0.65.0 check for tessellation warnings, and inspect section and closed-body measurements before trusting exports.
+1. Create a round-bore wheel, 5 mm shaft, 8 mm wheel width, 35 mm envelope, hub extension 0, hub diameter 16 mm, pilot off. Confirm one body and its timeline folder.
+2. Edit Wheel > Existing wheel. In ONE Apply set hub extension 8 mm, D-flat bore, flat span 3.5 mm and radial pilot on (2.5 mm). Confirm same body, 16 mm total height, flat through the whole bore, pilot reaching the bore. Inspect with section view.
+3. In ONE Apply restore Round, hub 0, pilot off. Confirm total height 8 mm and original round bore. Re-enable all three options in one Apply. Verify that existing optional features are reused, not duplicated.
+4. Change diameter, width, flat span, hub height and pilot diameter while options stay active. Verify correct native geometry, one body, and expected saved input values.
+5. Start with a native D-flat wheel without a hub. Add hub and pilot, retaining D-flat; inspect the full D through-bore. Convert to Round while hub and pilot are active. Remove hub and pilot while returning to D-flat; re-enable both. Repeat with a wheel initially created with hub and pilot.
+6. Create a round wheel without hub, convert to D-flat, return to Round, then add a hub, D-flat and pilot at once. Check native timeline order: hub before bore correction before radial pilot. No duplicate correction features on later edits.
 
-16. Create a round-bore wheel with an 8 mm hub, hub diameter 16 mm, and pilot off. Edit, enable a 2.5 mm pilot, Apply. Inspect the bore and hub in section. Confirm one body and the pilot in the existing folder. Edit pilot diameter, disable, then re-enable. Verify Undo/Redo and reopen a saved file.
-17. Repeat with a wheel initially created with the pilot enabled and with a D-flat bore. Test a wheel that gained an annular hub via 0.3.3. Disable pilot before removing hub; re-enable hub before enabling pilot. Check another wheel following the selected wheel causes a structural edit to be refused.
-18. Run all 31 host fixtures and inspect volume regression results. The source package is not proof of host compilation or GUI compatibility.
+## GUI: independent wheels and protection
 
-19. In a disposable design, create a round-bore wheel with shaft diameter 5 mm and no hub. Edit Wheel > Existing wheel > D-shaped bore, across-flat span 3.5 mm. Apply. Inspect the bore in top and section views. Reopen, change the span to 4 mm, return to Round bore, and convert again. Confirm one body, same original feature IDs and no extra correction features on repeated conversion. Undo/redo. Save and reopen.
-20. Start with a D-shaped bore, convert to Round bore, and restore D-shaped bore. Repeat on a round-bore wheel with an 8 mm hub, and on a wheel whose hub was appended via Edit Wheel. Verify the cross-section stays constant through the entire thickness and hub.
-21. On a wheel with an existing radial pilot, switch it off, change bore profile, then re-enable it. Check the pilot cuts through the new bore and the correction precedes the pilot in the timeline. Also check a profile switch with an already active pilot. If the host refuses the timeline insertion, verify the original remains intact and report the exact error.
-22. Attempt to change the hub enabled/disabled state on a converted wheel, or two structural options together. Expect a clear refusal and unchanged geometry. Test separate variant as fallback. Verify unchanged round-bore wheels retain hub/pilot editing behavior.
+7. Create two separately named wheels; edit the first structurally with all three options in one Apply. Confirm both bodies remain, the second is unchanged in volume, bounds, saved settings and history. Switch the second wheel and repeat. If bodies overlap, use individual body visibility rather than adding a move feature before testing.
+8. Create a separate native feature after a wheel, outside Ball Chain Lab. Attempt a structural edit of the earlier wheel; it must refuse without changing geometry or metadata. Try Create separate variant instead; only a new independent wheel should appear.
+9. Save a native .sc file, close and reopen. Edit each wheel and confirm its own inputs are preserved. Undo/redo one combined edit: both geometry and document settings should roll back/forward together. Last Settings remains separate.
+10. Open a copy of a design with wheels created in 0.3.3–0.3.5 (including appended hub and suppressed corrections); repeat combined edits. For earlier metadata-less wheels, verify a friendly rejection. Do not overwrite the original file.
+
+## Remaining checks
+
+11. Test advanced collapsible sections, live candidate selection, preview cancellation, help topics, and the standalone zoomable guide. Try invalid inputs (pilot without hub, overlapping pockets, undersized D flat) and check no geometry changes.
+12. Inspect the section, closed-solid measurements, and STL mesh export for tessellation warnings, watertightness and correct dimensions. The plugin does not certify mesh export or mechanical suitability.

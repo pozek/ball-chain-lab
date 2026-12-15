@@ -1,8 +1,8 @@
 {
   "id": "ball-chain-lab",
   "name": "Ball Chain Lab",
-  "version": "0.3.5",
-  "description": "Parametric ball-chain sprockets with saved wheel settings, circular feature patterns and editable mechanical fit.",
+  "version": "0.4.0",
+  "description": "Parametric ball-chain sprockets with combined in-place mechanical edits, saved configurations and circular feature patterns.",
   "capabilities": [
     "commands@0.2",
     "dialog@0.1",
@@ -749,7 +749,7 @@
                   "title": "Create separate variant"
                 }
               ],
-              "description": "Update dimensions in place. Hub, pilot and bore profile changes are supported in separate edits on the last wheel group. Some combinations require Create separate variant.",
+              "description": "Update the existing wheel, including combined hub, bore and pilot changes. Unmanaged later history requires Create separate variant.",
               "x-solidcraft-section": "00 · Edit mode"
             },
             "body_name": {
@@ -1041,7 +1041,7 @@
               "minimum": 0,
               "maximum": 40,
               "unit": "mm",
-              "description": "Axial hub extension. Zero disables. In-place toggle is available for round bores without a pilot on the last uninterrupted wheel group.",
+              "description": "Axial hub extension. Zero disables. Hub, shaft profile and pilot can be changed together if the history passes validation.",
               "x-solidcraft-section": "04 · Hub and fastening"
             },
             "hub_d": {
@@ -1301,6 +1301,50 @@
               "default": false
             }
           }
+        }
+      },
+      {
+        "name": "regression-combined",
+        "effect": "edit",
+        "host_ui": false,
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "start_d_flat": {
+              "type": "boolean",
+              "default": false
+            },
+            "start_with_hub": {
+              "type": "boolean",
+              "default": false
+            },
+            "prior_override": {
+              "type": "boolean",
+              "default": false
+            },
+            "earlier_wheel": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        }
+      },
+      {
+        "name": "regression-d-hub",
+        "effect": "edit",
+        "host_ui": false,
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "regression-foreign",
+        "effect": "edit",
+        "host_ui": false,
+        "input_schema": {
+          "type": "object",
+          "properties": {}
         }
       }
     ],
