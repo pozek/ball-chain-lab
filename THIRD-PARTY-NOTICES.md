@@ -47,4 +47,4 @@ No affiliation or endorsement is implied.
 - Review repository history and private historical release assets for sensitive information.
 - Verify the updated archive installs in SolidCraft and rerun all host fixtures before tagging a release.
 
-Keep the repository private until these checks are complete.
+Historical binary releases remain in the private development archive. The initial public preview is distributed from the anonymized source repository. Further dependency notice review and physical validation remain ongoing.

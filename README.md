@@ -4,7 +4,7 @@
 
 **Parametric ball-chain sprocket generator for SolidCraft CAD.**
 
-![Development version](https://img.shields.io/badge/development-v0.5.1-blue) ![SolidCraft](https://img.shields.io/badge/SolidCraft-0.65.0%2B-415a77) ![Rust](https://img.shields.io/badge/Rust-WASM-b7410e) ![Host fixtures](https://img.shields.io/badge/v0.5.0-51%2F51%20passed-2e8658)
+![Preview version](https://img.shields.io/badge/preview-v0.5.1-blue) ![SolidCraft](https://img.shields.io/badge/SolidCraft-0.65.0%2B-415a77) ![Rust](https://img.shields.io/badge/Rust-WASM-b7410e) ![Host fixtures](https://img.shields.io/badge/v0.5.1-51%2F51%20passed-2e8658)
 
 Design a sprocket around the chain you actually have and the space available. Ball Chain Lab translates bead size, pitch, clearance and mechanical fit into native, editable CAD geometry. It is an independent plugin, not an official SolidCraft product.
 
@@ -23,7 +23,7 @@ Design a sprocket around the chain you actually have and the space available. Ba
 
 ## Quick start
 
-1. Install SolidCraft and the **compiled** plugin archive from [GitHub Releases](https://github.com/pozek/ball-chain-lab/releases). For the previously distributed release, use [v0.3.5](https://github.com/pozek/ball-chain-lab/releases/tag/v0.3.5). Do not install GitHub's automatic source ZIP.
+1. Install SolidCraft and the **compiled** plugin archive from [GitHub Releases](https://github.com/pozek/ball-chain-lab/releases). Do not install GitHub's automatic source ZIP.
 2. Open **Create Wheel**, choose a chain and target diameter or available space, then configure the mechanical fit.
 3. Review the recommended wheel and preview. Apply to generate native CAD geometry.
 4. Select a generated wheel and open **Edit Wheel** to change its saved configuration, or choose **Create separate variant** to preserve the original.
@@ -35,7 +35,7 @@ In-app **Ball Chain Help** offers illustrated choices and live explanations. For
 | Version | Minimum SolidCraft | Validation |
 | --- | --- | --- |
 | v0.3.3–v0.3.5 | 0.65.0 | 22, 26 and 31 host fixtures passed respectively on the developer's Mac; manual checks reported OK |
-| v0.5.1 | 0.65.0 | Illustrated Help candidate; host and GUI validation pending |
+| v0.5.1 | 0.65.0 | Public preview; 51/51 host fixtures passed, GUI accepted, three STL configurations checked; physical testing pending |
 | v0.5.0 | 0.65.0 | 51/51 host fixtures passed; packaging and GUI smoke check reported OK; physical validation pending |
 | v0.4.3 | 0.65.0 | 49/49 host fixtures passed; GUI acceptance reported OK (2026-12-15) |
 | v0.4.2 | 0.65.0 | 45/45 host fixtures passed; translated-wheel GUI case validated |
@@ -70,8 +70,8 @@ The script fetches the pinned SolidCraft v0.64.0 `craft:plugin@0.2.0` WIT contra
 
 ## Limitations
 
-Oval beads are currently sizing-only. Threads, fasteners and guide housings are not modeled. Unknown downstream CAD features, missing or interleaved feature history and incompatible structural edits are deliberately rejected. Use a copy for experiments. Display tessellation warnings and STL mesh quality still require verification. A successful CAD operation does not certify chain retention, strength or printability. Test the real chain and keep blind cords away from children.
+Oval beads are currently sizing-only. Threads, fasteners and guide housings are not modeled. Unknown downstream CAD features, missing or interleaved feature history and incompatible structural edits are deliberately rejected. Use a copy for experiments. Three exported STL configurations passed topology and dimensional checks. Physical fit, durability and printability remain to be validated. A successful CAD operation does not certify chain retention, strength or printability. Test the real chain and keep blind cords away from children.
 
 ## License
 
-The original Ball Chain Lab code and documentation are available under the [MIT License](LICENSE), copyright (c) 2026 Marius Rus. Third-party materials retain their respective licenses; see [Third-party notices](THIRD-PARTY-NOTICES.md). The repository remains private pending historical asset and sensitive-data review and final release checks.
+The original Ball Chain Lab code and documentation are available under the [MIT License](LICENSE), copyright (c) 2026 Marius Rus. Third-party materials retain their respective licenses; see [Third-party notices](THIRD-PARTY-NOTICES.md). The public repository contains an anonymized development history. Physical validation is ongoing.
