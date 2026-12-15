@@ -18,6 +18,28 @@ The resolved v0.5.0 Cargo dependency inventory is recorded in [licenses/RUST-DEP
 
 See [licenses/README.md](licenses/README.md) for scope, verification and limitations. The installable archive includes the project license, the SolidCraft MIT notice, this file and the collected Rust licenses.
 
+## Project asset provenance
+
+The original HTML calculator, plugin icons, chain illustrations,
+technical diagrams and illustrated user guide were developed
+for Ball Chain Lab with AI assistance, under the maintainer's
+direction.
+
+Manufacturer catalogs were consulted as technical references
+for nominal chain dimensions and engineering information.
+No manufacturer photographs or catalog illustrations were
+intentionally reproduced, as confirmed by the maintainer
+on 2026-12-15.
+
+Historical technical references:
+
+- Uni-Soleil: Ball Chain Range
+- Benthin: Roller Blind Components, page 29
+- Tsubaki: Sprocket engineering reference
+
+Manufacturer names identify technical reference sources only.
+No affiliation or endorsement is implied.
+
 ## Before public distribution
 
 - Verify upstream interface notice and any additional applicable notices in dependency source files or documentation, and review the tools used to generate the final component where applicable.
