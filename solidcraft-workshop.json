@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "id": "ball-chain-lab",
+  "name": "Ball Chain Lab",
+  "kind": "plugin",
+  "version": "0.5.1",
+  "licence": "MIT",
+  "min_app_version": "0.65.0",
+  "summary": "Parametric ball-chain sprocket generator with editable geometry, custom chain dimensions, shaft profiles and hubs.",
+  "description": "README.md",
+  "category": "generators",
+  "tags": [
+    "ball-chain",
+    "sprocket",
+    "parametric",
+    "mechanical",
+    "roller-blinds",
+    "3d-printing",
+    "motor",
+    "generator"
+  ],
+  "permissions": [
+    "commands:document",
+    "commands:solid",
+    "commands:sketch",
+    "commands:timeline",
+    "commands:parameters",
+    "commands:storage",
+    "commands:inspect",
+    "settings"
+  ],
+  "files": [
+    {
+      "asset": "ball-chain-lab-0.5.1.zip",
+      "role": "package"
+    },
+    {
+      "path": "ball-chain-lab/images/help-start.png",
+      "role": "image"
+    },
+    {
+      "path": "ball-chain-lab/images/help-diameters.png",
+      "role": "image"
+    },
+    {
+      "path": "ball-chain-lab/images/help-hub.png",
+      "role": "image"
+    }
+  ]
+}
