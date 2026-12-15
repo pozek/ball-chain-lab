@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="420" viewBox="0 0 1280 420" role="img" aria-labelledby="title description">
+<title id="title">Ball Chain Lab</title><desc id="description">Independent parametric ball-chain sprocket generator for SolidCraft CAD. Schematic illustration of a 16-pocket wheel.</desc>
+<defs>
+<linearGradient id="bg" x2="1" y2="1"><stop stop-color="#0b1725"/><stop offset="1" stop-color="#123750"/></linearGradient>
+<linearGradient id="metal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b5d1e1"/><stop offset=".52" stop-color="#6f9cb6"/><stop offset="1" stop-color="#355a76"/></linearGradient>
+<pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#90c2e0" stroke-opacity=".09"/></pattern>
+<mask id="wheel"><circle cx="1042" cy="211" r="120" fill="white"/><g fill="black"><circle cx="1162.000" cy="211.000" r="15"/><circle cx="1152.866" cy="256.922" r="15"/><circle cx="1126.853" cy="295.853" r="15"/><circle cx="1087.922" cy="321.866" r="15"/><circle cx="1042.000" cy="331.000" r="15"/><circle cx="996.078" cy="321.866" r="15"/><circle cx="957.147" cy="295.853" r="15"/><circle cx="931.134" cy="256.922" r="15"/><circle cx="922.000" cy="211.000" r="15"/><circle cx="931.134" cy="165.078" r="15"/><circle cx="957.147" cy="126.147" r="15"/><circle cx="996.078" cy="100.134" r="15"/><circle cx="1042.000" cy="91.000" r="15"/><circle cx="1087.922" cy="100.134" r="15"/><circle cx="1126.853" cy="126.147" r="15"/><circle cx="1152.866" cy="165.078" r="15"/><circle cx="1042" cy="211" r="23"/></g></mask>
+</defs>
+<rect width="1280" height="420" rx="18" fill="url(#bg)"/><rect width="1280" height="420" rx="18" fill="url(#grid)"/>
+<path d="M40 378H1240" stroke="#6bbedb" stroke-opacity=".45"/>
+<g transform="translate(22 11)" fill="#80d7ec" stroke="#80d7ec"><circle cx="60" cy="60" r="18" fill="none" stroke-width="2.4"/><circle cx="78.000" cy="60.000" r="3.5"/><circle cx="75.588" cy="69.000" r="3.5"/><circle cx="69.000" cy="75.588" r="3.5"/><circle cx="60.000" cy="78.000" r="3.5"/><circle cx="51.000" cy="75.588" r="3.5"/><circle cx="44.412" cy="69.000" r="3.5"/><circle cx="42.000" cy="60.000" r="3.5"/><circle cx="44.412" cy="51.000" r="3.5"/><circle cx="51.000" cy="44.412" r="3.5"/><circle cx="60.000" cy="42.000" r="3.5"/><circle cx="69.000" cy="44.412" r="3.5"/><circle cx="75.588" cy="51.000" r="3.5"/><circle cx="60" cy="60" r="6" fill="none" stroke-width="2.5"/></g>
+<g font-family="system-ui, -apple-system, Segoe UI, sans-serif">
+<text x="116" y="77" fill="#9ac8de" font-size="16" letter-spacing="3.4" font-weight="600">INDEPENDENT CAD PLUGIN</text>
+<text x="62" y="172" fill="#f3f8fc" font-size="70" font-weight="750" letter-spacing="-2">Ball Chain <tspan fill="#7dd9ef">Lab</tspan></text>
+<text x="65" y="224" fill="#e1eff8" font-size="28" font-weight="500">Parametric ball-chain sprocket generator</text>
+<text x="65" y="263" fill="#b5d0e2" font-size="27">for SolidCraft CAD</text>
+<g fill="#9edbea" font-size="14" font-weight="600" letter-spacing="1.1">
+<rect x="64" y="302" width="185" height="38" rx="7" fill="#143a50" stroke="#46738b"/><text x="156.5" y="326" text-anchor="middle">NATIVE GEOMETRY</text>
+<rect x="260" y="302" width="174" height="38" rx="7" fill="#143a50" stroke="#46738b"/><text x="347" y="326" text-anchor="middle">EDITABLE DESIGN</text>
+<rect x="445" y="302" width="152" height="38" rx="7" fill="#143a50" stroke="#46738b"/><text x="521" y="326" text-anchor="middle">RUST / WASM</text>
+</g>
+<text x="65" y="402" font-size="12" letter-spacing="1.2" fill="#8db0c7">DESIGN AROUND THE CHAIN YOU ACTUALLY HAVE.</text>
+<text x="1208" y="402" text-anchor="end" font-size="11" letter-spacing="1" fill="#8db0c7">SCHEMATIC · NOT TO SCALE</text>
+</g>
+<g fill="none" stroke="#75c8e5" stroke-width="1.3">
+<circle cx="1042" cy="211" r="151" stroke-dasharray="4 7" opacity=".8"/><circle cx="1042" cy="211" r="138" opacity=".4"/>
+<path d="M868 211H1216M1042 41V381" stroke-dasharray="5 6" opacity=".6"/>
+</g>
+<rect x="910" y="79" width="264" height="264" fill="url(#metal)" mask="url(#wheel)"/>
+<circle cx="1042" cy="211" r="82" fill="none" stroke="#c8e0ee" stroke-opacity=".44" stroke-width="1.5"/>
+<circle cx="1042" cy="211" r="49" fill="#547d97" stroke="#c8e0ee" stroke-width="1.7"/><path d="M1054 191.38 A23 23 0 1 0 1054 230.62Z" fill="#102535" stroke="#d7eef6" stroke-width="1.5"/>
+<g stroke="#82d8ed" fill="none" stroke-width="1.1"><path d="M922 64V43M1162 64V43M922 49H1162M922 49l8 -4M922 49l8 4M1162 49l-8 -4M1162 49l-8 4"/></g>
+<text x="1042" y="38" font-family="system-ui, sans-serif" fill="#a2dceb" font-size="13" text-anchor="middle" letter-spacing="1.6">PITCH DIAMETER</text>
+</svg>

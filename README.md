@@ -1,4 +1,4 @@
-<p align="center"><img src="ball-chain-lab/icons/sprocket.svg" width="88" alt="Ball Chain Lab icon"></p>
+<p align="center"><img src="docs/media/banner.svg" width="100%" alt="Ball Chain Lab — parametric ball-chain sprocket generator for SolidCraft CAD"></p>
 
 # Ball Chain Lab
 
@@ -21,7 +21,7 @@ Design a sprocket around the chain you actually have and the space available. Ba
 
 ## Quick start
 
-1. Install SolidCraft and the **compiled** plugin archive from the corresponding GitHub Release when available. Do not install GitHub's automatic source ZIP.
+1. Install SolidCraft and the **compiled** plugin archive from [GitHub Releases](https://github.com/pozek/ball-chain-lab/releases). For the currently validated release, use [v0.3.5](https://github.com/pozek/ball-chain-lab/releases/tag/v0.3.5). Do not install GitHub's automatic source ZIP.
 2. Open **Create Wheel**, choose a chain and target diameter or available space, then configure the mechanical fit.
 3. Review the recommended wheel and preview. Apply to generate native CAD geometry.
 4. Select a generated wheel and open **Edit Wheel** to change its saved configuration, or choose **Create separate variant** to preserve the original.
