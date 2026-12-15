@@ -2,9 +2,13 @@
 
 Historical entries were reconstructed from distributed source archives. Validation describes reported host runs, not CI results.
 
+## [0.5.1] — Illustrated quick reference (development)
+
+Restore existing topic illustrations in the native Help selector using supported image annotations. Add a guide-access topic and clearer offline/Release instructions. No new geometry, permissions or dependency changes. The host still renders read-command results as JSON; no unsupported workaround is used. Initial candidate: 51/51 host fixtures passed; native illustrations visible in the selector. Shorten topic labels and move Full user guide to the first option; final acceptance pending.
+
 ## [0.5.0] — Form and documentation stabilization (development)
 
-Improve Create/Edit Wheel section order, mechanical fit labels, live dimensional hints and specific validation feedback. Reuse successful sizing results when building alternatives. Update the illustrated offline guide, diagram identifiers, navigation and troubleshooting; add two non-generatable calculation fixtures (51 total). Preserve geometry, saved input keys, document data format, permissions, native Move/Copy behavior and default host-call budget. First candidate: 51/51 CLI fixtures passed. Follow-up GUI polish: compact labels and result hints; fold optional sections by default in Create Wheel and calculation-only sections in both forms. Keep hub/pilot controls accessible to disable a saved pilot. 51/51 CLI fixtures passed. GUI review exposed a rejected dynamic field-hook reply: SolidCraft 0.65.0 forbids control characters in hints. Replace newline with a printable separator and sanitize all generated hints to the host's UTF-8 byte limit. GUI revalidation pending.
+Improve Create/Edit Wheel section order, mechanical fit labels, live dimensional hints and specific validation feedback. Reuse successful sizing results when building alternatives. Update the illustrated offline guide, diagram identifiers, navigation and troubleshooting; add two non-generatable calculation fixtures (51 total). Preserve geometry, saved input keys, document data format, permissions, native Move/Copy behavior and default host-call budget. First candidate: 51/51 CLI fixtures passed. Follow-up GUI polish: compact labels and result hints; fold optional sections by default in Create Wheel and calculation-only sections in both forms. Keep hub/pilot controls accessible to disable a saved pilot. 51/51 CLI fixtures passed. GUI review exposed a rejected dynamic field-hook reply: SolidCraft 0.65.0 forbids control characters in hints. Replace newline with a printable separator and sanitize all generated hints to the host's UTF-8 byte limit. Final host run: 51/51; dynamic hints restored in GUI. Lock dependencies and bundle project/third-party licenses; packaging ZIP and installation smoke check passed (2026-12-15). Physical validation pending.
 
 ## [0.4.3] — Structural edits after fixed rigid Moves (development)
 

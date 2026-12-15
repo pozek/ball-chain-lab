@@ -48,3 +48,9 @@ Require 51 passed / 0 failed / 0 skipped on SolidCraft CLI 0.65.0. All 49 v0.4.3
 GUI polish follow-up: Create Wheel starts with wheel fit, hub, guide, motor and CAD output folded; Edit Wheel keeps shaft, wheel fit and hub visible. Check short dropdown labels at narrow window widths, result and warning text, explicit pilot-off + zero hub height, and unchanged saved inputs when collapsed. Repeat all 51 fixtures.
 
 Dynamic hook follow-up: verify that Wheel option is a dropdown rather than raw `auto`, that the recommendation and live hints appear on first open, and that changing target diameter updates the pocket choices. Check both forms. Hook hints must contain no control characters and be at most 1024 UTF-8 bytes.
+
+## v0.5.1 illustrated Help and packaging
+
+Require 51 passed / 0 failed / 0 skipped with SolidCraft CLI 0.65.0 and no image warnings in plugin check. Install the new version from its own ZIP. Open Ball Chain Help and expand the topic selector: verify thumbnails and highlighted image for the eight illustrated general topics and seven chain presets. Confirm text-only topics remain selectable and live hints update. Check the Full user guide topic, offline guide zoom, Create/Edit and Last Settings. The host's read-result box can still show null after submission; this is a known host limitation, not an accepted geometry failure. Verify license checksums and ZIP integrity. Do not publish until provenance/history and remaining acceptance checks are complete.
+
+Check the compact topic labels at the default native dialog width; Full user guide is first in the selector, Quick start remains the default. Thumbnail size is host-controlled.

@@ -1095,6 +1095,7 @@ fn summarize(s:&Spec,show_target:bool)->String {
     msg
 }
 fn help_text(topic:&str)->&'static str { match topic {
+ "guide"=>"Full-size, zoomable diagrams: download User-Guide.html from https://github.com/pozek/ball-chain-lab/releases or extract it from the installable plugin ZIP. Open the file in your browser. The repository and new release must be accessible to your account.",
  "chain-3.2-4"=>"Spherical beads: 3.2 mm diameter, 4 mm pitch, nominal cord 1 mm. Verify with a caliper. The small pitch allows compact wheels, but the bridges are narrow.",
  "chain-3.8-9"=>"Spherical beads: 3.8 mm diameter, 9 mm pitch, nominal cord 1.2 mm. Verify actual dimensions.",
  "chain-4.5-6"=>"Spherical beads: 4.5 mm diameter, 6 mm pitch, nominal cord 1.8 mm. This is the default preset.",
@@ -1112,7 +1113,7 @@ fn help_text(topic:&str)->&'static str { match topic {
  "troubleshooting"=>"If no wheel fits, check the selected diameter reference, bead pitch, wheel thickness and shaft. Choose Automatic again after changing the size constraints. For a D-flat shaft, enter an across-flat span greater than half the shaft diameter and smaller than the full diameter. A radial pilot needs a positive hub height. If Edit Wheel refuses the history, keep the original and use Create separate variant only when a new independent wheel is wanted.",
  "positioning"=>"Fixed single-wheel XYZ translations and fixed-axis rotations, including successive moves, are supported for recorded wheels. Edit Wheel keeps the native Move features. Copies, geometry-referenced and expression-driven moves remain restricted for structural edits. Use a disposable document for experiments and verify position after Apply.",
  "limits"=>"Only spherical bead pockets are generated. Oval presets are for approximate sizing. The plugin checks geometry, not torque, strength or safety. Test engagement and retention with a real chain. Keep blind cords away from children.",
- _=>"Select your chain, choose a maximum diameter and enter the shaft size. Read the live recommendation and select an alternative under Wheel option, then enable Preview to inspect the solid. Generate Wheel commits the model. Select a topic for a short explanation. For full-size zoomable drawings, open User-Guide.html from the release folder."
+ _=>"Select your chain, choose a maximum diameter and enter the shaft size. Read the live recommendation and select an alternative under Wheel option, then enable Preview to inspect the solid. Generate Wheel commits the model. Select a topic for a short explanation. Choose Full user guide for download and offline access instructions."
 }}
 impl DialogGuest for Plugin {
     fn update_fields(entry:String,values:String)->Result<String,PluginError>{

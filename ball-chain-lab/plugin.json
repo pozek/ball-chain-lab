@@ -1,7 +1,7 @@
 {
   "id": "ball-chain-lab",
   "name": "Ball Chain Lab",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Parametric ball-chain wheels with live sizing, native CAD geometry and editable per-wheel settings.",
   "capabilities": [
     "commands@0.2",
@@ -1181,79 +1181,98 @@
               "default": "start",
               "oneOf": [
                 {
+                  "const": "guide",
+                  "title": "Full user guide"
+                },
+                {
                   "const": "start",
-                  "title": "Getting started"
+                  "title": "Quick start",
+                  "x-solidcraft-image": "images/help-start.png"
                 },
                 {
                   "const": "editing",
-                  "title": "Edit and regenerate a wheel"
+                  "title": "Edit a wheel"
                 },
                 {
                   "const": "troubleshooting",
-                  "title": "Troubleshoot invalid dimensions"
+                  "title": "Troubleshooting"
                 },
                 {
                   "const": "positioning",
-                  "title": "Edit positioned wheels"
+                  "title": "Positioned wheels"
                 },
                 {
                   "const": "measure",
-                  "title": "Measure your chain"
+                  "title": "Measure chain",
+                  "x-solidcraft-image": "images/help-measure.png"
                 },
                 {
                   "const": "diameters",
-                  "title": "Wheel, pitch and envelope"
+                  "title": "Wheel diameters",
+                  "x-solidcraft-image": "images/help-diameters.png"
                 },
                 {
                   "const": "clearance",
-                  "title": "Bead and bore clearance"
+                  "title": "Clearances",
+                  "x-solidcraft-image": "images/help-clearance.png"
                 },
                 {
                   "const": "groove",
-                  "title": "Cord channel and wheel thickness"
+                  "title": "Cord & thickness",
+                  "x-solidcraft-image": "images/help-groove.png"
                 },
                 {
                   "const": "hub",
-                  "title": "Motor shaft and hub"
+                  "title": "Shaft & hub",
+                  "x-solidcraft-image": "images/help-hub.png"
                 },
                 {
                   "const": "motor",
-                  "title": "Motor steps and travel"
+                  "title": "Motor travel",
+                  "x-solidcraft-image": "images/help-motor.png"
                 },
                 {
                   "const": "limits",
-                  "title": "Limitations and testing"
+                  "title": "Limits & testing",
+                  "x-solidcraft-image": "images/help-limits.png"
                 },
                 {
                   "const": "chain-3.2-4",
-                  "title": "Chain: 3.2 × 4 mm — spherical"
+                  "title": "3.2 × 4 mm",
+                  "x-solidcraft-image": "images/3.2-4.png"
                 },
                 {
                   "const": "chain-3.8-9",
-                  "title": "Chain: 3.8 × 9 mm — spherical"
+                  "title": "3.8 × 9 mm",
+                  "x-solidcraft-image": "images/3.8-9.png"
                 },
                 {
                   "const": "chain-4.5-6",
-                  "title": "Chain: 4.5 × 6 mm — spherical"
+                  "title": "4.5 × 6 mm",
+                  "x-solidcraft-image": "images/4.5-6.png"
                 },
                 {
                   "const": "chain-4.5-6.2",
-                  "title": "Chain: 4.5 × 6.2 mm — spherical"
+                  "title": "4.5 × 6.2 mm",
+                  "x-solidcraft-image": "images/4.5-6.2.png"
                 },
                 {
                   "const": "chain-4.5-12",
-                  "title": "Chain: 4.5 × 12 mm — spherical"
+                  "title": "4.5 × 12 mm",
+                  "x-solidcraft-image": "images/4.5-12.png"
                 },
                 {
                   "const": "chain-oval-6.2-4.5-12",
-                  "title": "Chain: 6.2 × 4.5 / 12 mm — oval (sizing only)"
+                  "title": "Oval 6.2 / 12 mm",
+                  "x-solidcraft-image": "images/oval-6.2-4.5-12.png"
                 },
                 {
                   "const": "chain-oval-6.5-5.8-13.5",
-                  "title": "Chain: 6.5 × 5.8 / 13.5 mm — oval (sizing only)"
+                  "title": "Oval 6.5 / 13.5 mm",
+                  "x-solidcraft-image": "images/oval-6.5-5.8-13.5.png"
                 }
               ],
-              "description": "Select a topic for a short explanation. For large diagrams, open the offline User-Guide.html from the release folder."
+              "description": "Choose a topic for a short explanation. Illustrated choices show pictures in the selector. For full-size diagrams, download User-Guide.html from GitHub Releases or extract it from the installable ZIP."
             }
           }
         }
