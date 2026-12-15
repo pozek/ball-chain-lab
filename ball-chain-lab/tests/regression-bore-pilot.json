@@ -1,0 +1,21 @@
+{
+  "entry": "regression-bore",
+  "params": {
+    "hub": true,
+    "pilot": true
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "passed": true,
+        "start_d_flat": false,
+        "hub": true,
+        "appended_hub": false,
+        "pilot": true
+      }
+    },
+    "model": {
+      "body_count": 1
+    }
+  }
+}
