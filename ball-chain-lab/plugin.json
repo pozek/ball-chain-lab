@@ -1,0 +1,478 @@
+{
+  "id": "ball-chain-lab",
+  "name": "Ball Chain Lab",
+  "version": "0.1.0",
+  "description": "Ball chain sizing and spherical pocket wheel prototype, based on Ball Chain Lab HTML v1.0.0.",
+  "capabilities": [
+    "commands@0.1"
+  ],
+  "runtime": {
+    "module": "plugin.wasm",
+    "entries": [
+      {
+        "name": "calculate",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "preset": {
+              "type": "string",
+              "title": "Chain preset",
+              "default": "4.5-6",
+              "oneOf": [
+                {
+                  "const": "3.2-4",
+                  "title": "3.2-4"
+                },
+                {
+                  "const": "3.8-9",
+                  "title": "3.8-9"
+                },
+                {
+                  "const": "4.5-6",
+                  "title": "4.5-6"
+                },
+                {
+                  "const": "4.5-6.2",
+                  "title": "4.5-6.2"
+                },
+                {
+                  "const": "4.5-12",
+                  "title": "4.5-12"
+                },
+                {
+                  "const": "oval-6.2-4.5-12",
+                  "title": "oval-6.2-4.5-12"
+                },
+                {
+                  "const": "oval-6.5-5.8-13.5",
+                  "title": "oval-6.5-5.8-13.5"
+                },
+                {
+                  "const": "custom",
+                  "title": "Custom spherical"
+                },
+                {
+                  "const": "custom-oval",
+                  "title": "Custom oval (calculation only)"
+                }
+              ]
+            },
+            "d": {
+              "type": "number",
+              "title": "Custom radial bead diameter",
+              "default": 4.5,
+              "minimum": 0.5,
+              "maximum": 15,
+              "unit": "mm"
+            },
+            "a": {
+              "type": "number",
+              "title": "Custom oval tangential length",
+              "default": 4.5,
+              "minimum": 0.5,
+              "maximum": 20,
+              "unit": "mm"
+            },
+            "p": {
+              "type": "number",
+              "title": "Custom pitch",
+              "default": 6,
+              "minimum": 0.6,
+              "maximum": 40,
+              "unit": "mm"
+            },
+            "cord": {
+              "type": "number",
+              "title": "Custom cord diameter",
+              "default": 1.8,
+              "minimum": 0.1,
+              "maximum": 8,
+              "unit": "mm"
+            },
+            "mode": {
+              "type": "string",
+              "title": "Sizing mode",
+              "default": "n",
+              "oneOf": [
+                {
+                  "const": "n",
+                  "title": "Pocket count"
+                },
+                {
+                  "const": "d",
+                  "title": "Target pitch diameter"
+                }
+              ]
+            },
+            "n": {
+              "type": "integer",
+              "title": "Pocket count",
+              "default": 16,
+              "minimum": 6,
+              "maximum": 80
+            },
+            "target": {
+              "type": "number",
+              "title": "Target pitch diameter",
+              "default": 31,
+              "minimum": 1,
+              "maximum": 1000,
+              "unit": "mm"
+            },
+            "rule": {
+              "type": "string",
+              "title": "Target rule",
+              "default": "nearest",
+              "oneOf": [
+                {
+                  "const": "nearest",
+                  "title": "Nearest"
+                },
+                {
+                  "const": "below",
+                  "title": "At most target"
+                },
+                {
+                  "const": "above",
+                  "title": "At least target"
+                }
+              ]
+            },
+            "clear": {
+              "type": "number",
+              "title": "Radial clearance",
+              "default": 0.15,
+              "minimum": 0,
+              "maximum": 2,
+              "unit": "mm"
+            },
+            "shaft": {
+              "type": "number",
+              "title": "Motor shaft diameter",
+              "default": 5,
+              "minimum": 1,
+              "maximum": 25,
+              "unit": "mm"
+            },
+            "shaft_fit": {
+              "type": "number",
+              "title": "Extra diametral bore clearance",
+              "default": 0,
+              "minimum": 0,
+              "maximum": 2,
+              "unit": "mm"
+            },
+            "width": {
+              "type": "number",
+              "title": "Wheel thickness",
+              "default": 8,
+              "minimum": 1,
+              "maximum": 40,
+              "unit": "mm"
+            },
+            "guide": {
+              "type": "number",
+              "title": "Guide envelope reserve (calculation)",
+              "default": 0.5,
+              "minimum": 0,
+              "maximum": 5,
+              "unit": "mm"
+            },
+            "hub_d": {
+              "type": "number",
+              "title": "Hub diameter",
+              "default": 12,
+              "minimum": 1,
+              "maximum": 100,
+              "unit": "mm"
+            },
+            "hub_h": {
+              "type": "number",
+              "title": "Hub extension (zero disables)",
+              "default": 0,
+              "minimum": 0,
+              "maximum": 40,
+              "unit": "mm"
+            },
+            "steps": {
+              "type": "integer",
+              "title": "Motor steps per revolution",
+              "default": 200,
+              "minimum": 1,
+              "maximum": 2000
+            },
+            "micro": {
+              "type": "integer",
+              "title": "Microsteps per step",
+              "default": 16,
+              "enum": [
+                1,
+                2,
+                4,
+                8,
+                16,
+                32,
+                64,
+                128,
+                256
+              ]
+            },
+            "travel": {
+              "type": "number",
+              "title": "Desired chain travel",
+              "default": 1000,
+              "minimum": 0,
+              "maximum": 50000,
+              "unit": "mm"
+            },
+            "body_name": {
+              "type": "string",
+              "title": "New body name (unique)",
+              "default": "BallChainWheel"
+            }
+          }
+        }
+      },
+      {
+        "name": "generate",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "preset": {
+              "type": "string",
+              "title": "Chain preset",
+              "default": "4.5-6",
+              "oneOf": [
+                {
+                  "const": "3.2-4",
+                  "title": "3.2-4"
+                },
+                {
+                  "const": "3.8-9",
+                  "title": "3.8-9"
+                },
+                {
+                  "const": "4.5-6",
+                  "title": "4.5-6"
+                },
+                {
+                  "const": "4.5-6.2",
+                  "title": "4.5-6.2"
+                },
+                {
+                  "const": "4.5-12",
+                  "title": "4.5-12"
+                },
+                {
+                  "const": "oval-6.2-4.5-12",
+                  "title": "oval-6.2-4.5-12"
+                },
+                {
+                  "const": "oval-6.5-5.8-13.5",
+                  "title": "oval-6.5-5.8-13.5"
+                },
+                {
+                  "const": "custom",
+                  "title": "Custom spherical"
+                },
+                {
+                  "const": "custom-oval",
+                  "title": "Custom oval (calculation only)"
+                }
+              ]
+            },
+            "d": {
+              "type": "number",
+              "title": "Custom radial bead diameter",
+              "default": 4.5,
+              "minimum": 0.5,
+              "maximum": 15,
+              "unit": "mm"
+            },
+            "a": {
+              "type": "number",
+              "title": "Custom oval tangential length",
+              "default": 4.5,
+              "minimum": 0.5,
+              "maximum": 20,
+              "unit": "mm"
+            },
+            "p": {
+              "type": "number",
+              "title": "Custom pitch",
+              "default": 6,
+              "minimum": 0.6,
+              "maximum": 40,
+              "unit": "mm"
+            },
+            "cord": {
+              "type": "number",
+              "title": "Custom cord diameter",
+              "default": 1.8,
+              "minimum": 0.1,
+              "maximum": 8,
+              "unit": "mm"
+            },
+            "mode": {
+              "type": "string",
+              "title": "Sizing mode",
+              "default": "n",
+              "oneOf": [
+                {
+                  "const": "n",
+                  "title": "Pocket count"
+                },
+                {
+                  "const": "d",
+                  "title": "Target pitch diameter"
+                }
+              ]
+            },
+            "n": {
+              "type": "integer",
+              "title": "Pocket count",
+              "default": 16,
+              "minimum": 6,
+              "maximum": 80
+            },
+            "target": {
+              "type": "number",
+              "title": "Target pitch diameter",
+              "default": 31,
+              "minimum": 1,
+              "maximum": 1000,
+              "unit": "mm"
+            },
+            "rule": {
+              "type": "string",
+              "title": "Target rule",
+              "default": "nearest",
+              "oneOf": [
+                {
+                  "const": "nearest",
+                  "title": "Nearest"
+                },
+                {
+                  "const": "below",
+                  "title": "At most target"
+                },
+                {
+                  "const": "above",
+                  "title": "At least target"
+                }
+              ]
+            },
+            "clear": {
+              "type": "number",
+              "title": "Radial clearance",
+              "default": 0.15,
+              "minimum": 0,
+              "maximum": 2,
+              "unit": "mm"
+            },
+            "shaft": {
+              "type": "number",
+              "title": "Motor shaft diameter",
+              "default": 5,
+              "minimum": 1,
+              "maximum": 25,
+              "unit": "mm"
+            },
+            "shaft_fit": {
+              "type": "number",
+              "title": "Extra diametral bore clearance",
+              "default": 0,
+              "minimum": 0,
+              "maximum": 2,
+              "unit": "mm"
+            },
+            "width": {
+              "type": "number",
+              "title": "Wheel thickness",
+              "default": 8,
+              "minimum": 1,
+              "maximum": 40,
+              "unit": "mm"
+            },
+            "guide": {
+              "type": "number",
+              "title": "Guide envelope reserve (calculation)",
+              "default": 0.5,
+              "minimum": 0,
+              "maximum": 5,
+              "unit": "mm"
+            },
+            "hub_d": {
+              "type": "number",
+              "title": "Hub diameter",
+              "default": 12,
+              "minimum": 1,
+              "maximum": 100,
+              "unit": "mm"
+            },
+            "hub_h": {
+              "type": "number",
+              "title": "Hub extension (zero disables)",
+              "default": 0,
+              "minimum": 0,
+              "maximum": 40,
+              "unit": "mm"
+            },
+            "steps": {
+              "type": "integer",
+              "title": "Motor steps per revolution",
+              "default": 200,
+              "minimum": 1,
+              "maximum": 2000
+            },
+            "micro": {
+              "type": "integer",
+              "title": "Microsteps per step",
+              "default": 16,
+              "enum": [
+                1,
+                2,
+                4,
+                8,
+                16,
+                32,
+                64,
+                128,
+                256
+              ]
+            },
+            "travel": {
+              "type": "number",
+              "title": "Desired chain travel",
+              "default": 1000,
+              "minimum": 0,
+              "maximum": 50000,
+              "unit": "mm"
+            },
+            "body_name": {
+              "type": "string",
+              "title": "New body name (unique)",
+              "default": "BallChainWheel"
+            }
+          }
+        }
+      }
+    ],
+    "commands": [
+      "solid.cylinder",
+      "solid.sphere",
+      "sketch.create",
+      "sketch.rectangle.two_point",
+      "sketch.finish",
+      "solid.revolve"
+    ],
+    "limits": {
+      "fuel": 100000000,
+      "memory_mib": 64,
+      "deadline_ms": 30000,
+      "host_calls": 512
+    }
+  }
+}
