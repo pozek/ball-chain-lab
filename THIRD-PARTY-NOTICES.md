@@ -1,6 +1,6 @@
 # Third-party notices and release review
 
-Ball Chain Lab's original code and documentation are licensed under MIT (see LICENSE). Third-party materials retain their own licenses. This file is a preliminary inventory, not a complete dependency or asset audit.
+Ball Chain Lab's original code and documentation are licensed under MIT (see LICENSE). Third-party materials retain their own licenses.
 
 ## SolidCraft plugin interface
 
@@ -14,14 +14,15 @@ Ball Chain Lab is an independent plugin. No affiliation or endorsement is implie
 
 ## Rust dependencies
 
-- wit-bindgen (pinned to 0.64.1): https://github.com/bytecodealliance/wit-bindgen
-- serde_json (1.x): https://github.com/serde-rs/json — MIT or Apache 2.0.
+The resolved v0.5.0 Cargo dependency inventory is recorded in [licenses/RUST-DEPENDENCIES.json](licenses/RUST-DEPENDENCIES.json). The repository includes Cargo.lock and preserves all 75 license and notice files collected from the 33 external packages in the local Cargo registry. The original collected files are under `licenses/rust/`, with package name and version in each directory. This is a conservative inventory including build-time dependencies; it does not assert that every listed package is linked into the final WASM. Alternative license texts are preserved, not re-licensed. For `unicode-ident`, retain the Unicode license in addition to the applicable MIT/Apache license. For `foldhash`, retain the Zlib notice.
+
+See [licenses/README.md](licenses/README.md) for scope, verification and limitations. The installable archive includes the project license, the SolidCraft MIT notice, this file and the collected Rust licenses.
 
 ## Before public distribution
 
-- Resolve the exact Cargo dependency graph for each released binary and retain applicable copyright notices and license texts, including for generated bindings where required.
+- Verify upstream interface notice and any additional applicable notices in dependency source files or documentation, and review the tools used to generate the final component where applicable.
 - Review historical calculator sources, catalog references, icons, and illustrations for third-party provenance and any required attribution.
-- Include the project license and applicable third-party notices/license texts in installable ZIPs and verify their contents before public distribution.
-- Historical tags and existing private release artifacts have not been changed by the adoption of the project license.
+- Review repository history and private historical release assets for sensitive information.
+- Verify the updated archive installs in SolidCraft and rerun all host fixtures before tagging a release.
 
 Keep the repository private until these checks are complete.
