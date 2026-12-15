@@ -4,7 +4,7 @@
 
 **Parametric ball-chain sprocket generator for SolidCraft CAD.**
 
-![Development version](https://img.shields.io/badge/development-v0.4.0-blue) ![SolidCraft](https://img.shields.io/badge/SolidCraft-0.65.0%2B-415a77) ![Rust](https://img.shields.io/badge/Rust-WASM-b7410e) ![Host fixtures](https://img.shields.io/badge/v0.4.0-40%2F40%20passed-2e8658)
+![Development version](https://img.shields.io/badge/development-v0.5.0-blue) ![SolidCraft](https://img.shields.io/badge/SolidCraft-0.65.0%2B-415a77) ![Rust](https://img.shields.io/badge/Rust-WASM-b7410e) ![Host fixtures](https://img.shields.io/badge/v0.4.3-49%2F49%20passed-2e8658)
 
 Design a sprocket around the chain you actually have and the space available. Ball Chain Lab translates bead size, pitch, clearance and mechanical fit into native, editable CAD geometry. It is an independent plugin, not an official SolidCraft product.
 
@@ -17,11 +17,13 @@ Design a sprocket around the chain you actually have and the space available. Ba
 - Configurable wheel width, round or D-flat bore, optional hub and radial set-screw pilot (unthreaded).
 - Saved per-wheel configuration, native dimension parameters, in-place editing and separate design variants.
 - Motor step and chain travel estimates, dimensional checks and an illustrated offline guide.
-- **New in v0.4.0 (host tests passed; GUI acceptance pending):** combined hub, bore and pilot changes; protected edits of earlier independent Ball Chain Lab wheels.
+- **Combined mechanical editing:** combined hub, bore and pilot changes; protected edits of earlier independent Ball Chain Lab wheels.
+
+- **Validated in v0.4.3:** in-place structural edits after fixed single-wheel rotations, translations and successive rigid transforms. Native Move definitions are preserved; tilted wheels are measured in local coordinates and checked against the world placement. Copies, referenced and expression-driven moves remain protected.
 
 ## Quick start
 
-1. Install SolidCraft and the **compiled** plugin archive from [GitHub Releases](https://github.com/pozek/ball-chain-lab/releases). For the currently validated release, use [v0.3.5](https://github.com/pozek/ball-chain-lab/releases/tag/v0.3.5). Do not install GitHub's automatic source ZIP.
+1. Install SolidCraft and the **compiled** plugin archive from [GitHub Releases](https://github.com/pozek/ball-chain-lab/releases). For the previously distributed release, use [v0.3.5](https://github.com/pozek/ball-chain-lab/releases/tag/v0.3.5). Do not install GitHub's automatic source ZIP.
 2. Open **Create Wheel**, choose a chain and target diameter or available space, then configure the mechanical fit.
 3. Review the recommended wheel and preview. Apply to generate native CAD geometry.
 4. Select a generated wheel and open **Edit Wheel** to change its saved configuration, or choose **Create separate variant** to preserve the original.
@@ -33,13 +35,17 @@ For drawings, open `ball-chain-lab/User-Guide.html` locally in a browser. The in
 | Version | Minimum SolidCraft | Validation |
 | --- | --- | --- |
 | v0.3.3–v0.3.5 | 0.65.0 | 22, 26 and 31 host fixtures passed respectively on the developer's Mac; manual checks reported OK |
+| v0.5.0 | 0.65.0 | UI/documentation stabilization candidate; 51 fixtures pending validation |
+| v0.4.3 | 0.65.0 | 49/49 host fixtures passed; GUI acceptance reported OK (2026-12-15) |
+| v0.4.2 | 0.65.0 | 45/45 host fixtures passed; translated-wheel GUI case validated |
+| v0.4.1 | 0.65.0 | 44/44 CLI fixtures passed; GUI exposed unrelated Move rejection |
 | v0.4.0 | 0.65.0 | 40/40 host fixtures passed on the developer's Mac with CLI 0.65.0; GUI acceptance pending |
 
 Earlier v0.3.0–v0.3.2 manifests require 0.64.0. Later hosts are not automatically certified. Wheels created before v0.3.0 do not contain editable metadata and must be recreated to use Edit Wheel.
 
 ## Build from source
 
-Prerequisites: SolidCraft CLI 0.65.0 (for v0.4.0), Rust via rustup, `wasm-tools`, `curl` and `zip`.
+Prerequisites: SolidCraft CLI 0.65.0 (for v0.5.0), Rust via rustup, `wasm-tools`, `curl` and `zip`.
 
 ```sh
 cargo install --locked wasm-tools
@@ -52,7 +58,7 @@ From the repository root, confirm `solidcraft-cli --version`, then run:
 bash build.sh
 ```
 
-The script fetches the pinned SolidCraft v0.64.0 `craft:plugin@0.2.0` WIT contract, builds and validates the WASM component and, when SolidCraft CLI is installed, runs the host fixtures. The output is `dist/ball-chain-lab-0.4.0.zip` plus the standalone guide. **A build without the CLI is not a validated release.** Require 40 passed / 0 failed / 0 skipped for v0.4.0, followed by the GUI acceptance plan.
+The script fetches the pinned SolidCraft v0.64.0 `craft:plugin@0.2.0` WIT contract, builds and validates the WASM component and, when SolidCraft CLI is installed, runs the host fixtures. The output is `dist/ball-chain-lab-0.5.0.zip` plus the standalone guide. **A build without the CLI is not a validated release.** Require 51 passed / 0 failed / 0 skipped for v0.5.0, followed by the GUI acceptance plan.
 
 ## Documentation
 

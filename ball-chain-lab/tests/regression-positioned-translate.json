@@ -1,0 +1,17 @@
+{
+  "entry": "regression-positioned",
+  "params": {
+    "mode": "translate"
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "passed": true,
+        "mode": "translate"
+      }
+    },
+    "model": {
+      "body_count": 2
+    }
+  }
+}

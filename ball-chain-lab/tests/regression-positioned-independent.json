@@ -1,0 +1,17 @@
+{
+  "entry": "regression-positioned",
+  "params": {
+    "mode": "independent"
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "passed": true,
+        "mode": "independent"
+      }
+    },
+    "model": {
+      "body_count": 2
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "entry": "regression-positioned",
+  "params": {
+    "mode": "rotate"
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "passed": true,
+        "mode": "rotate"
+      }
+    },
+    "model": {
+      "body_count": 2
+    }
+  }
+}

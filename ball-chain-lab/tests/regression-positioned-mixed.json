@@ -1,0 +1,17 @@
+{
+  "entry": "regression-positioned",
+  "params": {
+    "mode": "mixed"
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "passed": true,
+        "mode": "mixed"
+      }
+    },
+    "model": {
+      "body_count": 2
+    }
+  }
+}

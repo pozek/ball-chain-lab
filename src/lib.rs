@@ -11,10 +11,10 @@ fn invalid(field: &str, reason: impl ToString) -> PluginError {
 }
 fn num(v: &Value, k: &str, default: f64, low: f64, high: f64) -> Result<f64, PluginError> {
     let x = if v.get(k).is_some() { v[k].as_f64().ok_or_else(||invalid(k,"Expected a number"))? } else { default };
-    if !x.is_finite() || x < low || x > high { return Err(invalid(k, format!("Expected {low}..{high}"))); } Ok(x)
+    if !x.is_finite() || x < low || x > high { return Err(invalid(k, format!("Entered {x}: use a value from {low} to {high}."))); } Ok(x)
 }
 fn int(v: &Value, k: &str, default: f64, low: f64, high: f64) -> Result<u32, PluginError> {
-    let x=num(v,k,default,low,high)?; if x.fract()!=0.0 {return Err(invalid(k,"Expected integer"));} Ok(x as u32)
+    let x=num(v,k,default,low,high)?; if x.fract()!=0.0 {return Err(invalid(k,format!("Entered {x}: use a whole number.")));} Ok(x as u32)
 }
 fn string<'a>(v:&'a Value,k:&str,default:&'a str)->Result<&'a str,PluginError>{
     if let Some(x)=v.get(k){x.as_str().ok_or_else(||invalid(k,"Expected text"))}else{Ok(default)}
@@ -72,13 +72,13 @@ fn calculate(v:&Value)->Result<Spec,PluginError>{
             (chosen,true)
         }
     },_=>return Err(invalid("mode","Unknown sizing mode"))};
-    let steps=int(v,"steps",200.0,1.0,2000.0)?;let micro=int(v,"micro",16.0,1.0,256.0)?;if !micro.is_power_of_two(){return Err(invalid("micro","Expected power of two"));}
+    let steps=int(v,"steps",200.0,1.0,2000.0)?;let micro=int(v,"micro",16.0,1.0,256.0)?;if !micro.is_power_of_two(){return Err(invalid("micro",format!("Entered {micro}: choose 1, 2, 4, 8, 16, 32, 64, 128 or 256 microsteps.")));}
     let travel=num(v,"travel",1000.0,0.0,50000.0)?;
     let r=radius(p,n);let h=r*(1.0-(PI/n as f64).cos());let depth=h+c/2.0+t;let groove=c+2.0*t;
     let advance=n as f64*p;let bridge=p-a-2.0*t;let wall=r-(d/2.0+t)-bore/2.0;
     let mut bad=geometry_errors(n,p,d,a,c,t,w,bore,hub_d,hub_h);let mut warn=Vec::new();
-    if profile=="d-flat" && (flat_span<=shaft/2.0 || flat_span>=shaft){bad.push("D shaft across-flat distance must be greater than half the shaft diameter and smaller than its diameter.".into());}
-    if screw && (hub_h<screw_d+2.0 || (hub_d-bore)/2.0<1.0 || screw_d>=shaft){bad.push("The set-screw pilot needs a hub at least 2 mm taller than the pilot diameter, at least 1 mm radial wall, and a pilot smaller than the shaft.".into());}
+    if profile=="d-flat" && (flat_span<=shaft/2.0 || flat_span>=shaft){bad.push(format!("D shaft across-flat distance {:.3} mm is invalid for a {:.3} mm shaft. Use a value strictly between {:.3} and {:.3} mm.",flat_span,shaft,shaft/2.0,shaft));}
+    if screw && (hub_h<screw_d+2.0 || (hub_d-bore)/2.0<1.0 || screw_d>=shaft){bad.push(format!("Radial pilot Ø {screw_d:.2} mm: hub height {:.2} mm (minimum {:.2}), radial wall {:.2} mm (minimum 1.00); pilot must be smaller than shaft Ø {:.2} mm.",hub_h,screw_d+2.0,(hub_d-bore)/2.0,shaft));}
     let size=diameter(p,n,d,a,t,g,basis);
     let min_size=candidates.iter().filter(|x|x.2).map(|x|x.1).reduce(f64::min);
     let max_size=candidates.iter().filter(|x|x.2).map(|x|x.1).reduce(f64::max);
@@ -207,17 +207,91 @@ fn disabled_with_bore(hub_on:bool,hub_ids:&[Value],pilot_on:bool,pilot_ids:&[Val
 }
 // Permit a structural edit before later, independently recorded wheel groups,
 // but not before an arbitrary downstream feature. No body or feature is deleted.
-fn structural_scope(doc:&Value,owned:&[Value],name:&str)->Result<Vec<String>,PluginError>{
+// Accept fixed native moves of independent, recorded wheel bodies only.
+// Keep native Move definitions intact and validate the selected wheel in its
+// local frame when tilted. Independent wheels must remain unchanged.
+// Reject references, copies and expressions.
+fn literal_coordinate(v:&Value,unit:&str)->Option<f64>{
+    let x=if let Some(n)=v.as_f64(){n}else{
+        let text=v.as_str()?.trim();
+        text.strip_suffix(unit).unwrap_or(text).trim().parse::<f64>().ok()?
+    };
+    if x.is_finite(){Some(x)}else{None}
+}
+fn absent_or_empty(v:&Value)->bool{v.is_null()||v.as_array().is_some_and(|a|a.is_empty())}
+fn fixed_vector(v:&Value,unit:&str)->Option<[f64;3]>{
+    let a=v.as_array()?;
+    if a.len()!=3{return None;}
+    Some([literal_coordinate(&a[0],unit)?,literal_coordinate(&a[1],unit)?,literal_coordinate(&a[2],unit)?])
+}
+// A fixed native Move rotates about its origin first, then translates.
+#[derive(Clone,Debug,PartialEq)]
+struct FixedMove { shift:[f64;3], origin:[f64;3], axis:[f64;3], angle:f64 }
+impl FixedMove {
+    fn point(&self,p:[f64;3])->[f64;3]{
+        if self.angle==0.0{return std::array::from_fn(|i|p[i]+self.shift[i]);}
+        let a=self.axis;
+        let v:[f64;3]=std::array::from_fn(|i|p[i]-self.origin[i]);
+        let dot=a[0]*v[0]+a[1]*v[1]+a[2]*v[2];
+        let cross=[a[1]*v[2]-a[2]*v[1],a[2]*v[0]-a[0]*v[2],a[0]*v[1]-a[1]*v[0]];
+        let (sn,cs)=self.angle.to_radians().sin_cos();
+        std::array::from_fn(|i|self.origin[i]+self.shift[i]+v[i]*cs+cross[i]*sn+a[i]*dot*(1.0-cs))
+    }
+}
+fn transformed_point(moves:&[FixedMove],p:[f64;3])->[f64;3]{moves.iter().fold(p,|q,m|m.point(q))}
+fn checked_move(row:&Value,selected:&str,earlier:&[String],later:&[String])->Result<(Value,Option<FixedMove>,String),PluginError>{
+    let blocked=|reason:&str|invalid("timeline",format!("Move {}: {}. Use Create separate variant.",row["id"],reason));
+    if row["suppressed"]==true||row["rolled_back"]==true||has_error(row){return Err(blocked("inactive or failed feature"));}
+    let detail=reply("timeline.inspect",json!({"feature":row["id"]}))?;
+    let def=&detail["definition"];
+    if detail["id"]!=row["id"]||detail["type"]!="move"||detail["suppressed"]!=false||detail["rolled_back"]!=false||has_error(&detail)||!def.is_object()||!absent_or_empty(&detail["omitted"])||!detail["pick_names"].is_null(){return Err(blocked("incomplete or referenced Move definition"));}
+    let bodies=def["bodies"].as_array().ok_or_else(||blocked("missing Move body list"))?;
+    if bodies.len()!=1{return Err(blocked("only single-wheel moves are supported"));}
+    let target=bodies[0].as_str().ok_or_else(||blocked("invalid Move body name"))?;
+    if target!=selected&&!earlier.iter().chain(later.iter()).any(|n|n==target){return Err(blocked("target is not a verified independent Ball Chain Lab wheel"));}
+    if (!def["copy"].is_null()&&def["copy"]!=false)||!def["rotate_about"].is_null()||
+        !absent_or_empty(&def["carry"])||!absent_or_empty(&def["leave"])||!absent_or_empty(&def["copy_frames"]){
+        return Err(blocked("copies, referenced rotations or construction moves are unsupported"));
+    }
+    let angle=if def["angle"].is_null(){0.0}else{literal_coordinate(&def["angle"],"deg").ok_or_else(||blocked("rotation angle is not a literal"))?};
+    let origin=if def["origin"].is_null(){[0.0;3]}else{fixed_vector(&def["origin"],"mm").ok_or_else(||blocked("rotation origin is not fixed"))?};
+    let mut axis=[0.0,0.0,1.0];
+    if angle!=0.0{
+        let value=def.get("rotate_axis").filter(|v|!v.is_null()).unwrap_or(&def["axis"]);
+        if !value.is_null(){axis=fixed_vector(value,"").ok_or_else(||blocked("rotation axis is not fixed"))?;}
+        let norm=axis.iter().map(|x|x*x).sum::<f64>().sqrt();
+        if !norm.is_finite()||norm<=1e-12{return Err(blocked("rotation axis is zero or invalid"));}
+        for x in &mut axis{*x/=norm;}
+    }
+    let shift=fixed_vector(&def["translate"],"mm").ok_or_else(||blocked("translation is not a literal XYZ vector"))?;
+    let motion=if target==selected{Some(FixedMove{shift,origin,axis,angle})}else{None};
+    Ok((json!({"id":row["id"],"definition":def}),motion,target.to_owned()))
+}
+fn structural_scope(doc:&Value,owned:&[Value],name:&str)->Result<(Vec<String>,Vec<Value>,Vec<FixedMove>),PluginError>{
     let rr=rows(doc)?;
     let first=rr.iter().position(|f|owned.contains(&f["id"])).ok_or_else(||invalid("timeline","The wheel history is missing."))?;
     let last=rr.iter().rposition(|f|owned.contains(&f["id"])).unwrap();
     if rr.iter().any(|f|f["rolled_back"]==true)||rr[first..=last].iter().any(|f|!owned.contains(&f["id"]))||last-first+1!=owned.len(){
         return Err(invalid("timeline","Structural edits require an uninterrupted wheel group and history at the end. Use Create separate variant."));
     }
-    if last+1==rr.len(){return Ok(Vec::new());}
+    if last+1==rr.len(){return Ok((Vec::new(),Vec::new(),Vec::new()));}
     let data=reply("storage.get",json!({}))?;
     let wheels=data["document"]["wheels"].as_object().ok_or_else(||invalid("timeline","Later history is not owned by independent Ball Chain Lab wheels."))?;
-    let mut later:Vec<String>=Vec::new();let mut pos=last+1;
+    // A native Move may target a wheel created before the selected wheel,
+    // even when that Move itself occurs later in history. Verify its complete
+    // recorded group before admitting it as an independent body.
+    let mut earlier:Vec<String>=Vec::new();
+    for (other,record) in wheels {
+        if other.as_str()==name||!body_exists(doc,other){continue;}
+        let Some(ids)=record["feature_ids"].as_array() else{continue;};
+        let count=ids.len();
+        if count>0&&rr[..first].windows(count).any(|group|group.iter().all(|r|ids.contains(&r["id"])&&(!has_error(r)||r["suppressed"]==true))&&ids.iter().all(|id|group.iter().any(|r|r["id"]==*id)))&&
+            doc["timeline_folders"].as_array().is_some_and(|fs|fs.iter().any(|g|g["id"]==record["folder_id"]&&g["features"].as_array().is_some_and(|xs|xs.len()==count&&ids.iter().all(|id|xs.contains(id))))) {
+            earlier.push(other.clone());
+        }
+    }
+    let mut touched_earlier:Vec<String>=Vec::new();
+    let mut later:Vec<String>=Vec::new();let mut moves=Vec::new();let mut motion=Vec::new();let mut pos=last+1;
     while pos<rr.len(){
         let mut found:Option<(&String,&Value)>=None;
         for (other,record) in wheels {
@@ -227,14 +301,28 @@ fn structural_scope(doc:&Value,owned:&[Value],name:&str)->Result<Vec<String>,Plu
                 found=Some((other,record));
             }
         }
-        let (other,record)=found.ok_or_else(||invalid("timeline","Unmanaged features follow this wheel. Structural edits are blocked to protect downstream geometry. Use Create separate variant."))?;
+        let (other,record)=match found{
+            Some(pair)=>pair,
+            None=>{
+                let kind=rr[pos]["type"].as_str().unwrap_or("").to_ascii_lowercase();
+                if !["move","movefeature","move/copy","move / copy"].contains(&kind.as_str()){
+                    return Err(invalid("timeline","Unmanaged features follow this wheel. Structural edits are blocked to protect downstream geometry. Use Create separate variant."));
+                }
+                let (definition,transform,target)=checked_move(&rr[pos],name,&earlier,&later)?;
+                if earlier.contains(&target)&&!touched_earlier.contains(&target){touched_earlier.push(target);}
+                if let Some(transform)=transform{motion.push(transform);}
+                moves.push(definition);pos+=1;continue;
+            }
+        };
         let ids=record["feature_ids"].as_array().unwrap();let count=ids.len();
         if count==0||pos+count>rr.len()||rr[pos..pos+count].iter().any(|r|!ids.contains(&r["id"])||has_error(r)&&r["suppressed"]!=true)||!doc["timeline_folders"].as_array().is_some_and(|fs|fs.iter().any(|g|g["id"]==record["folder_id"]&&g["features"].as_array().is_some_and(|xs|xs.len()==count&&ids.iter().all(|id|xs.contains(id))))) {
             return Err(invalid("timeline","A later wheel group is incomplete or has a failed feature. Use Create separate variant."));
         }
         later.push(other.clone());pos+=count;
     }
-    Ok(later)
+    // Include earlier moved wheels in the same before/after geometry checks.
+    later.extend(touched_earlier);
+    Ok((later,moves,motion))
 }
 // Start at the selected wheel's next optional feature, or immediately after
 // its last feature (before any later independent wheel). Return to the end
@@ -261,11 +349,55 @@ fn closed_measure(name:&str)->Result<Value,PluginError>{
     for k in ["min","max"]{for i in 0..3{if !b["bbox"][k][i].as_f64().is_some_and(|x|x.is_finite()){return Err(invalid("geometry","Missing body bounds."));}}}
     Ok(b.clone())
 }
+// Read the wheel at the end of its owned history, before any native Moves.
+// Always restore the timeline before propagating a measurement error.
+fn local_measure(doc:&Value,owned:&[Value],name:&str)->Result<Value,PluginError>{
+    let rolled=begin_insert(doc,owned,&[])?;
+    let result=closed_measure(name);
+    end_insert(rolled)?;
+    result
+}
+fn measurement_point(v:&Value)->Result<[f64;3],PluginError>{
+    fixed_vector(v,"mm").ok_or_else(||invalid("geometry","Missing finite measurement coordinates."))
+}
+fn verify_local_height(b:&Value,s:&Spec)->Result<(),PluginError>{
+    let zmin=b["bbox"]["min"][2].as_f64().unwrap();
+    let zmax=b["bbox"]["max"][2].as_f64().unwrap();
+    if zmin.abs()>0.05||(zmax-zmin-s.w-s.hub_h).abs()>0.05{
+        return Err(invalid("geometry","The wheel has an unexpected local base or axial height."));
+    }
+    Ok(())
+}
+// A rigid Move preserves volume and maps the centre of mass by exactly its
+// ordered native transforms. World bounds must fit the transformed local
+// box (not equal it: a rotated cylinder does not fill the box corners).
+fn verify_rigid_measure(local:&Value,world:&Value,motion:&[FixedMove])->Result<(),PluginError>{
+    let volume=local["volume_mm3"].as_f64().unwrap();
+    if (world["volume_mm3"].as_f64().unwrap()-volume).abs()>0.05_f64.max(volume*0.0001){
+        return Err(invalid("geometry","The positioned wheel changed volume during a rigid Move."));
+    }
+    let expected=transformed_point(motion,measurement_point(&local["center_of_mass"])?);
+    let actual=measurement_point(&world["center_of_mass"])?;
+    if (0..3).any(|i|!expected[i].is_finite()||(actual[i]-expected[i]).abs()>0.05){
+        return Err(invalid("geometry","The wheel centre does not match the recorded rigid placement."));
+    }
+    let lo=measurement_point(&local["bbox"]["min"])?;let hi=measurement_point(&local["bbox"]["max"])?;
+    let mut lower=[f64::INFINITY;3];let mut upper=[f64::NEG_INFINITY;3];
+    for mask in 0..8{
+        let p=transformed_point(motion,std::array::from_fn(|i|if mask&(1<<i)==0{lo[i]}else{hi[i]}));
+        for i in 0..3{lower[i]=lower[i].min(p[i]);upper[i]=upper[i].max(p[i]);}
+    }
+    let wl=measurement_point(&world["bbox"]["min"])?;let wh=measurement_point(&world["bbox"]["max"])?;
+    if (0..3).any(|i|!lower[i].is_finite()||!upper[i].is_finite()||wl[i]<lower[i]-0.1||wh[i]>upper[i]+0.1){
+        return Err(invalid("geometry","The wheel bounds do not fit the recorded rigid placement."));
+    }
+    Ok(())
+}
 fn verify_unchanged_measure(name:&str,old:&Value)->Result<(),PluginError>{
     let new=closed_measure(name)?;
     let vol=old["volume_mm3"].as_f64().unwrap();
-    if (new["volume_mm3"].as_f64().unwrap()-vol).abs()>0.01_f64.max(vol*1e-7){return Err(invalid("geometry",format!("A later wheel changed volume: {name}")));}
-    for k in ["min","max"]{for i in 0..3{if (new["bbox"][k][i].as_f64().unwrap()-old["bbox"][k][i].as_f64().unwrap()).abs()>0.001{return Err(invalid("geometry",format!("A later wheel changed bounds: {name}")));}}}Ok(())
+    if (new["volume_mm3"].as_f64().unwrap()-vol).abs()>0.01_f64.max(vol*1e-7){return Err(invalid("geometry",format!("An independent wheel changed volume: {name}")));}
+    for k in ["min","max"]{for i in 0..3{if (new["bbox"][k][i].as_f64().unwrap()-old["bbox"][k][i].as_f64().unwrap()).abs()>0.001{return Err(invalid("geometry",format!("An independent wheel changed bounds: {name}")));}}}Ok(())
 }
 fn same_body_names(before:&Value,after:&Value)->bool{
     match (before["bodies"].as_array(),after["bodies"].as_array()){
@@ -313,7 +445,7 @@ fn full_config(v:&Value,name:&str)->Value{
 fn stored(name:&str)->Result<Value,PluginError>{
     let data=reply("storage.get",json!({}))?;
     let rec=&data["document"]["wheels"][name];
-    if !rec.is_object(){return Err(invalid("body_name","This wheel has no Ball Chain Lab 0.3 settings. Legacy wheels must be recreated; their geometry is unchanged."));}Ok(rec.clone())
+    if !rec.is_object(){return Err(invalid("body_name","This body has no editable Ball Chain Lab record. Select an original wheel created with v0.3.0 or later. Native copies and legacy bodies are not independently editable; the model is unchanged."));}Ok(rec.clone())
 }
 fn save_record(name:&str,record:Value)->Result<(),PluginError>{
     let mut wheels=serde_json::Map::new();wheels.insert(name.to_string(),record);
@@ -513,7 +645,25 @@ fn update(s:&Spec,v:&Value)->Result<String,PluginError>{
     }
     let toggle=old_on!=new_on;
     let structural=toggle||old.screw!=s.screw||old.profile!=s.profile;
-    let later=if structural{structural_scope(&before,&owned,name)?}else{Vec::new()};
+    let (later,moves,motion)=if structural{structural_scope(&before,&owned,name)?}else{(Vec::new(),Vec::new(),Vec::new())};
+    let rotated=motion.iter().any(|m|m.angle!=0.0);
+    let shift=transformed_point(&motion,[0.0;3]);
+    let placed_before=if !moves.is_empty(){Some(closed_measure(name)?)}else{None};
+    let local_before=if rotated{
+        let local=local_measure(&before,&owned,name)?;
+        verify_local_height(&local,&old)?;
+        let world=placed_before.as_ref().ok_or_else(||invalid("geometry","Missing positioned wheel measurement."))?;
+        verify_unchanged_measure(name,world)?;
+        verify_rigid_measure(&local,world,&motion)?;
+        Some(local)
+    }else{
+        if let Some(b)=&placed_before {
+            if (b["bbox"]["min"][2].as_f64().unwrap()-shift[2]).abs()>0.05{
+                return Err(invalid("timeline","The recorded translation does not match the wheel placement. Use Create separate variant."));
+            }
+        }
+        None
+    };
     verify_option_order(&before,&hub_ids,&bore_ids,&pilot_ids)?;
     // D material must have an overlap into the surrounding wall. A native
     // D-bore hub added in this release also owns a D segment (four features).
@@ -550,13 +700,42 @@ fn update(s:&Spec,v:&Value)->Result<String,PluginError>{
     verify_option_order(&after,&hub_ids,&bore_ids,&pilot_ids)?;
     if !body_exists(&after,name)||!same_body_names(&before,&after){return Err(invalid("geometry","The rebuilt wheel body is missing or the set of body names has changed."));}
     if structural {
-        let final_later=structural_scope(&after,&owned,name)?;
-        if final_later!=later{return Err(invalid("timeline","The set or order of later wheel groups changed."));}
+        let (final_later,final_moves,final_motion)=structural_scope(&after,&owned,name)?;
+        if final_later!=later||final_moves!=moves||final_motion!=motion{return Err(invalid("timeline","The set or order of later wheel groups or Move definitions changed."));}
         let old_foreign:Vec<Value>=rows(&before)?.iter().filter(|f|!owned.contains(&f["id"])).map(|f|json!([f["id"],f["suppressed"],f["rolled_back"],f["error"]])).collect();
         let new_foreign:Vec<Value>=rows(&after)?.iter().filter(|f|!owned.contains(&f["id"])).map(|f|json!([f["id"],f["suppressed"],f["rolled_back"],f["error"]])).collect();
         if old_foreign!=new_foreign{return Err(invalid("timeline","Unrelated history changed during the structural edit."));}
-        let b=closed_measure(name)?;let height=b["bbox"]["max"][2].as_f64().unwrap()-b["bbox"]["min"][2].as_f64().unwrap();
-        if (height-s.w-s.hub_h).abs()>0.05{return Err(invalid("geometry","The rebuilt wheel has an unexpected axial height."));}
+        let b=closed_measure(name)?;
+        let same_ring=(s.r-old.r).abs()<1e-8&&s.n==old.n&&(s.d-old.d).abs()<1e-8&&(s.t-old.t).abs()<1e-8;
+        if rotated{
+            let local=local_measure(&after,&owned,name)?;
+            verify_local_height(&local,s)?;
+            verify_unchanged_measure(name,&b)?;
+            verify_rigid_measure(&local,&b,&motion)?;
+            if same_ring{
+                let prior=local_before.as_ref().ok_or_else(||invalid("geometry","Missing original local wheel measurement."))?;
+                for k in ["min","max"]{for i in 0..2{
+                    if (local["bbox"][k][i].as_f64().unwrap()-prior["bbox"][k][i].as_f64().unwrap()).abs()>0.05{return Err(invalid("geometry","The rebuilt wheel changed its local XY envelope."));}
+                }}
+            }
+            // Rollback/restore must also preserve the validated downstream history.
+            let restored=inspect()?;
+            if !same_body_names(&after,&restored)||structural_scope(&restored,&owned,name)?!=(later.clone(),moves.clone(),motion.clone()){
+                return Err(invalid("timeline","The native Move history changed during placement verification."));
+            }
+            verify_feature_states(&after,&restored,&owned,&disabled_with_bore(new_on,&hub_ids,s.screw,&pilot_ids,&s.profile,base,&bore_ids))?;
+        }else{
+            let height=b["bbox"]["max"][2].as_f64().unwrap()-b["bbox"]["min"][2].as_f64().unwrap();
+            if (height-s.w-s.hub_h).abs()>0.05{return Err(invalid("geometry","The rebuilt wheel has an unexpected axial height."));}
+            if let Some(old_b)=&placed_before{
+                if (b["bbox"]["min"][2].as_f64().unwrap()-shift[2]).abs()>0.05{return Err(invalid("geometry","The rebuilt wheel changed its axial placement."));}
+                if same_ring{
+                    for k in ["min","max"]{for i in 0..2{
+                        if (b["bbox"][k][i].as_f64().unwrap()-old_b["bbox"][k][i].as_f64().unwrap()).abs()>0.05{return Err(invalid("geometry","The rebuilt wheel changed its XY placement."));}
+                    }}
+                }
+            }
+        }
         for (other,measurement) in &later_measurements{verify_unchanged_measure(other,measurement)?;}
     }
     let mut record=rec;record["feature_ids"]=json!(owned);record["config"]=full_config(v,name);record["report"]=s.report.clone();save_record(name,record)?;
@@ -730,6 +909,142 @@ fn regression_foreign()->Result<Value,PluginError>{
     let after=inspect()?;if feature_ids(&before)?!=feature_ids(&after)?||!same_body_names(&before,&after)||stored(&name)?!=old_record{return Err(invalid("regression","Rejected structural edit changed the design."));}
     verify_unchanged_measure(&name,&body)?;Ok(json!({"passed":true}))
 }
+fn regression_positioned(v:&Value)->Result<Value,PluginError>{
+    let doc=inspect()?;if !rows(&doc)?.is_empty(){return Err(invalid("regression","Run in an empty scratch design."));}
+    let mode=string(v,"mode","translate")?;
+    let mut cfg=json!({"body_name":"BCL-Positioned","shaft_profile":"round","shaft":5.0,"flat_span":3.5,"hub_h":0.0,"hub_d":16.0,"screw":false,"screw_d":2.5});
+    let (name,_)=generate(&calculate(&cfg)?,&cfg)?;cfg["body_name"]=json!(name);
+    let initial=cfg.clone();
+    if mode=="copy"||mode=="expression"{
+        let params=if mode=="expression"{json!({"bodies":[name],"translate":["10 mm + 1 mm","0 mm","0 mm"]})}
+            else{json!({"bodies":[name],"translate":["60 mm","0 mm","0 mm"],"copy":true,"body_name":"BCL-Copy"})};
+        call("solid.move",params)?;
+        let before=inspect()?;let record=stored(&name)?;let measure=closed_measure(&name)?;
+        cfg["hub_h"]=json!(8.0);
+        if update(&calculate(&cfg)?,&cfg).is_ok(){return Err(invalid("regression","Unsupported Move was accepted."));}
+        let after=inspect()?;
+        if feature_ids(&before)?!=feature_ids(&after)?||!same_body_names(&before,&after)||stored(&name)?!=record{return Err(invalid("regression","Rejected Move edit changed the design."));}
+        verify_unchanged_measure(&name,&measure)?;
+        return Ok(json!({"passed":true,"mode":mode}));
+    }
+    if ["rotate","rotate-z","mixed","mixed-cycle"].contains(&mode){
+        // Compare an edited positioned wheel to a separately generated
+        // wheel with identical final parameters and native Move sequence.
+        fn pose(name:&str,mode:&str)->Result<(),PluginError>{
+            if mode=="rotate"{
+                call("solid.move",json!({"bodies":[name],"axis":[1,0,0],"angle":"30 deg"}))?;
+            }else if mode=="rotate-z"{
+                call("solid.move",json!({"bodies":[name],"axis":[0,0,1],"origin":["3 mm","-6 mm","0 mm"],"angle":"47 deg"}))?;
+            }else{
+                call("solid.move",json!({"bodies":[name],"translate":["0 mm","61 mm","5 mm"]}))?;
+                call("solid.move",json!({"bodies":[name],"axis":[0.6,0,0.8],"origin":["2 mm","12 mm","4 mm"],"angle":"138.5904 deg","translate":["3 mm","-2 mm","7 mm"]}))?;
+                call("solid.move",json!({"bodies":[name],"axis":[0,1,0],"angle":"-37 deg"}))?;
+            }
+            Ok(())
+        }
+        pose(&name,mode)?;
+        let original=closed_measure(&name)?;
+        let old_ids=stored(&name)?["feature_ids"].as_array().cloned().ok_or_else(||invalid("regression","Missing original IDs."))?;
+        cfg["hub_h"]=json!(8.0);cfg["shaft_profile"]=json!("d-flat");cfg["screw"]=json!(true);
+        // Keep the host-call budget at the stock 256. Exercise the full
+        // repeated mixed-motion cycle separately from the fresh-reference
+        // comparison, just as each GUI Apply is a separate transaction.
+        if mode=="mixed-cycle"{
+            update(&calculate(&cfg)?,&cfg)?;
+            let edited=closed_measure(&name)?;
+            let ids=stored(&name)?["feature_ids"].as_array().cloned().ok_or_else(||invalid("regression","Missing edited IDs."))?;
+            if !old_ids.iter().all(|id|ids.contains(id)){return Err(invalid("regression","Original wheel features were lost."));}
+            update(&calculate(&initial)?,&initial)?;
+            verify_unchanged_measure(&name,&original)?;
+            update(&calculate(&cfg)?,&cfg)?;
+            verify_unchanged_measure(&name,&edited)?;
+            if stored(&name)?["feature_ids"]!=json!(ids){return Err(invalid("regression","Repeated edits changed feature identities."));}
+            return Ok(json!({"passed":true,"mode":mode}));
+        }
+        let mut reference=cfg.clone();reference["body_name"]=json!("BCL-Rotated-Reference");
+        let (other,_)=generate(&calculate(&reference)?,&reference)?;
+        pose(&other,mode)?;
+        let expected=closed_measure(&other)?;let other_record=stored(&other)?;
+        update(&calculate(&cfg)?,&cfg)?;
+        let edited=closed_measure(&name)?;
+        let vol=expected["volume_mm3"].as_f64().unwrap();
+        if (edited["volume_mm3"].as_f64().unwrap()-vol).abs()>1.5_f64.max(vol*0.0005){return Err(invalid("regression","Edited rotated wheel does not match fresh geometry."));}
+        for k in ["min","max"]{for i in 0..3{
+            if (edited["bbox"][k][i].as_f64().unwrap()-expected["bbox"][k][i].as_f64().unwrap()).abs()>0.05{return Err(invalid("regression","Edited rotated wheel bounds differ from the fresh positioned reference."));}
+        }}
+        let cm=measurement_point(&edited["center_of_mass"])?;let ref_cm=measurement_point(&expected["center_of_mass"])?;
+        if (0..3).any(|i|(cm[i]-ref_cm[i]).abs()>0.05){return Err(invalid("regression","Edited rotated wheel lost centre placement."));}
+        let ids=stored(&name)?["feature_ids"].as_array().cloned().ok_or_else(||invalid("regression","Missing edited IDs."))?;
+        if !old_ids.iter().all(|id|ids.contains(id)){return Err(invalid("regression","Original wheel features were lost."));}
+        if mode!="mixed"{
+            update(&calculate(&initial)?,&initial)?;
+            verify_unchanged_measure(&name,&original)?;
+            update(&calculate(&cfg)?,&cfg)?;
+            verify_unchanged_measure(&name,&edited)?;
+        }
+        verify_unchanged_measure(&other,&expected)?;
+        if stored(&other)?!=other_record{return Err(invalid("regression","Independent wheel record changed."));}
+        return Ok(json!({"passed":true,"mode":mode}));
+    }
+    if mode=="independent"{
+        // Reproduce the GUI document: both wheel groups precede the Moves.
+        // First edit the newer wheel after an earlier wheel's translation.
+        let mut other_cfg=cfg.clone();other_cfg["body_name"]=json!("BCL-Independent");
+        let (other,_)=generate(&calculate(&other_cfg)?,&other_cfg)?;other_cfg["body_name"]=json!(other);
+        call("solid.move",json!({"bodies":[name],"translate":["0 mm","61 mm","0 mm"],"name":"Move1"}))?;
+        let initial_a=closed_measure(&name)?;
+        other_cfg["hub_h"]=json!(8.0);
+        update(&calculate(&other_cfg)?,&other_cfg)?;
+        verify_unchanged_measure(&name,&initial_a)?;
+        // Now the other wheel is rotated around a fixed arbitrary axis and
+        // origin, matching the reported GUI case. Its rotation must not
+        // prevent the first wheel's structural edit.
+        call("solid.move",json!({"bodies":[other],"axis":[-0.3779644730092272,-0.15655801081562157,-0.9124869568340761],"origin":["0 mm","0 mm","4 mm"],"angle":"138.5904 deg","name":"Move2"}))?;
+        let rotated=closed_measure(&other)?;let other_record=stored(&other)?;
+        cfg["hub_h"]=json!(8.0);cfg["shaft_profile"]=json!("d-flat");cfg["screw"]=json!(true);
+        update(&calculate(&cfg)?,&cfg)?;
+        let edited=closed_measure(&name)?;
+        if (edited["bbox"]["max"][2].as_f64().unwrap()-16.0).abs()>0.05{return Err(invalid("regression","Translated wheel lost hub height."));}
+        for k in ["min","max"]{for i in 0..2{
+            if (edited["bbox"][k][i].as_f64().unwrap()-initial_a["bbox"][k][i].as_f64().unwrap()).abs()>0.05{return Err(invalid("regression","Translated wheel lost XY placement."));}
+        }}
+        verify_unchanged_measure(&other,&rotated)?;
+        if stored(&other)?!=other_record{return Err(invalid("regression","Independent wheel record changed."));}
+        update(&calculate(&initial)?,&initial)?;
+        verify_unchanged_measure(&name,&initial_a)?;
+        verify_unchanged_measure(&other,&rotated)?;
+        update(&calculate(&cfg)?,&cfg)?;
+        verify_unchanged_measure(&name,&edited)?;
+        verify_unchanged_measure(&other,&rotated)?;
+        return Ok(json!({"passed":true,"mode":mode}));
+    }
+    if mode!="translate"&&mode!="successive"{return Err(invalid("regression","Unknown positioning mode."));}
+    call("solid.move",json!({"bodies":[name],"translate":["60 mm","12 mm","5 mm"],"name":"Position first wheel"}))?;
+    cfg["hub_h"]=json!(8.0);cfg["shaft_profile"]=json!("d-flat");cfg["screw"]=json!(true);
+    let mut reference=cfg.clone();reference["body_name"]=json!("BCL-Positioned-Reference");
+    let (other,_)=generate(&calculate(&reference)?,&reference)?;
+    call("solid.move",json!({"bodies":[other],"translate":["-60 mm","20 mm","-3 mm"],"name":"Position second wheel"}))?;
+    if mode=="successive"{call("solid.move",json!({"bodies":[name],"translate":["10 mm","-2 mm","4 mm"],"name":"Move first again"}))?;}
+    let placed=closed_measure(&name)?;let expected=closed_measure(&other)?;
+    let old_ids=stored(&name)?["feature_ids"].as_array().cloned().ok_or_else(||invalid("regression","Missing original IDs."))?;
+    update(&calculate(&cfg)?,&cfg)?;
+    let b=closed_measure(&name)?;
+    let volume=b["volume_mm3"].as_f64().unwrap();let ref_volume=expected["volume_mm3"].as_f64().unwrap();
+    if (volume-ref_volume).abs()>1.5_f64.max(ref_volume*0.0005){return Err(invalid("regression","Moved wheel does not match fresh geometry."));}
+    for k in ["min","max"]{for i in 0..2{
+        if (b["bbox"][k][i].as_f64().unwrap()-placed["bbox"][k][i].as_f64().unwrap()).abs()>0.05{return Err(invalid("regression","Edited wheel lost XY placement."));}
+    }}
+    let z=if mode=="successive"{9.0}else{5.0};
+    if (b["bbox"]["min"][2].as_f64().unwrap()-z).abs()>0.05||(b["bbox"]["max"][2].as_f64().unwrap()-z-16.0).abs()>0.05{return Err(invalid("regression","Edited wheel lost Z placement or hub height."));}
+    let ids=stored(&name)?["feature_ids"].as_array().cloned().ok_or_else(||invalid("regression","Missing edited IDs."))?;
+    if !old_ids.iter().all(|id|ids.contains(id)){return Err(invalid("regression","Original wheel features were lost."));}
+    update(&calculate(&initial)?,&initial)?;
+    verify_unchanged_measure(&name,&placed)?;
+    update(&calculate(&cfg)?,&cfg)?;
+    verify_unchanged_measure(&name,&b)?;
+    verify_unchanged_measure(&other,&expected)?;
+    Ok(json!({"passed":true,"mode":mode}))
+}
 impl Guest for Plugin {
     fn execute(entry:String,params:String)->Result<String,PluginError>{
         let mut p:Value=serde_json::from_str(&params).map_err(|e|invalid("params",e))?;
@@ -740,6 +1055,7 @@ impl Guest for Plugin {
         if entry=="regression-combined" {return Ok(regression_combined(&p)?.to_string());}
         if entry=="regression-d-hub" {return Ok(regression_d_hub()?.to_string());}
         if entry=="regression-foreign" {return Ok(regression_foreign()?.to_string());}
+        if entry=="regression-positioned" {return Ok(regression_positioned(&p)?.to_string());}
         if entry=="last-settings" {
             let config=user_storage::get("last-wheel")?.ok_or_else(||invalid("settings","Generate a wheel first to save your last settings."))?;
             let mut config:Value=serde_json::from_str(&config).map_err(|e|invalid("settings",e))?;
@@ -772,8 +1088,9 @@ impl Guest for Plugin {
 }
 fn summarize(s:&Spec,show_target:bool)->String {
     let r=&s.report;
-    let mut msg=format!("{} | {} pockets | wheel Ø {:.2} mm | chain + guide Ø {:.2} mm | travel {:.1} mm/rev.",r["verdict"].as_str().unwrap_or("Review"),s.n,2.0*s.r,r["guide_envelope_diameter"].as_f64().unwrap_or(0.0),r["chain_advance_per_revolution"].as_f64().unwrap_or(0.0));
-    if show_target && r["target_possible"]==true {if let Some(delta)=r["target_delta"].as_f64(){msg.push_str(&format!(" Target difference: {:+.2} mm.",delta));}}
+    let mut msg=format!("{} pockets · Wheel Ø {:.2} mm · Envelope Ø {:.2} mm",s.n,2.0*s.r,r["guide_envelope_diameter"].as_f64().unwrap_or(0.0));
+    if show_target && r["target_possible"]==true {if let Some(delta)=r["target_delta"].as_f64(){msg.push_str(&format!(" · Δ {:+.2} mm",delta));}}
+    msg.push_str(&format!(" · {}.",r["verdict"].as_str().unwrap_or("Review")));
     for key in ["errors","warnings"] {if let Some(items)=r[key].as_array(){for item in items {if let Some(t)=item.as_str(){if msg.len()+t.len()<880 {msg.push(' ');msg.push_str(t);}}}}}
     msg
 }
@@ -790,8 +1107,10 @@ fn help_text(topic:&str)->&'static str { match topic {
  "clearance"=>"Radial bead clearance is added on both sides: pocket diameter = bead diameter + 2 × clearance. Bore allowance is diametral and is added once to the shaft diameter. Test printed tolerances on your printer.",
  "groove"=>"The open cord channel is calculated from chain pitch, cord diameter and clearance. The cord follows chords, not the circular arc. Wheel thickness must exceed pocket diameter; the groove must not reach the bore.",
  "hub"=>"Shaft diameter plus bore allowance defines the bore. Set hub extension to zero to omit it. The hub must surround the bore and stay inside the pocket ring. D-flat bore uses the measured across-flat span. The optional radial set-screw pilot is unthreaded and requires a tall hub.",
- "editing"=>"Select one wheel created by version 0.3 or later and choose Edit Wheel. Its saved inputs reopen; Update Wheel changes native parameters without deleting the body. Hub, shaft profile and radial pilot can be changed together. Structural edits require an uninterrupted wheel group; later independently recorded Ball Chain Lab wheels are checked for unchanged bounds and volume. Unmanaged later features require Create separate variant. Undo and Redo affect the document, not last-used settings.",
+ "editing"=>"Select one wheel created by version 0.3 or later and choose Edit Wheel. Its saved inputs reopen; Update Wheel changes native parameters without deleting the body. Hub, shaft profile and radial pilot can be changed together. Structural edits require an uninterrupted wheel group; later independently recorded Ball Chain Lab wheels are checked for unchanged bounds and volume. Fixed single-wheel translations and fixed-axis rotations, including successive transforms, are supported experimentally. Copies, referenced or expression-driven moves and other unmanaged features still require Create separate variant. Undo and Redo affect the document, not last-used settings.",
  "motor"=>"Chain advance per revolution = pocket count × pitch. Divide by full steps per revolution and microsteps per step for nominal travel per pulse. Actual positioning depends on motor, load and missed steps.",
+ "troubleshooting"=>"If no wheel fits, check the selected diameter reference, bead pitch, wheel thickness and shaft. Choose Automatic again after changing the size constraints. For a D-flat shaft, enter an across-flat span greater than half the shaft diameter and smaller than the full diameter. A radial pilot needs a positive hub height. If Edit Wheel refuses the history, keep the original and use Create separate variant only when a new independent wheel is wanted.",
+ "positioning"=>"Fixed single-wheel XYZ translations and fixed-axis rotations, including successive moves, are supported for recorded wheels. Edit Wheel keeps the native Move features. Copies, geometry-referenced and expression-driven moves remain restricted for structural edits. Use a disposable document for experiments and verify position after Apply.",
  "limits"=>"Only spherical bead pockets are generated. Oval presets are for approximate sizing. The plugin checks geometry, not torque, strength or safety. Test engagement and retention with a real chain. Keep blind cords away from children.",
  _=>"Select your chain, choose a maximum diameter and enter the shaft size. Read the live recommendation and select an alternative under Wheel option, then enable Preview to inspect the solid. Generate Wheel commits the model. Select a topic for a short explanation. For full-size zoomable drawings, open User-Guide.html from the release folder."
 }}
@@ -802,34 +1121,63 @@ impl DialogGuest for Plugin {
         if entry!="generate" && entry!="update-wheel" {return Ok("{}".into());}
         let key=if v["mode"].as_str()==Some("n"){"n"}else{"target_pitch_diameter"};
         let mut patches=serde_json::Map::new();
+        let calculated=calculate(&v);
         if key!="n" {
-            let mut automatic=v.clone();automatic["candidate"]=json!("auto");
             let mut choices=vec![json!({"const":"auto","title":"Automatic — best fit"})];
-            if let Ok(a)=calculate(&automatic){if let Some(list)=a.report["allowed_options"].as_array(){for option in list{if let Some(n)=option["pockets"].as_u64(){choices.push(json!({"const":n.to_string(),"title":format!("{} pockets / {:.2} mm",n,option["diameter"].as_f64().unwrap_or(0.0))}));}}}}
+            // Reuse the live sizing calculation whenever it succeeded; only
+            // retry with Automatic when an explicit choice became invalid.
+            let fallback=if calculated.is_err()&&v["candidate"].as_str().is_some_and(|c|c!="auto"){
+                let mut automatic=v.clone();automatic["candidate"]=json!("auto");calculate(&automatic).ok()
+            }else{None};
+            if let Some(a)=calculated.as_ref().ok().or(fallback.as_ref()){if let Some(list)=a.report["allowed_options"].as_array(){for option in list{if let Some(n)=option["pockets"].as_u64(){choices.push(json!({"const":n.to_string(),"title":format!("{} pockets · Ø {:.2} mm",n,option["diameter"].as_f64().unwrap_or(0.0))}));}}}}
             patches.insert("candidate".into(),json!({"choices":choices,"default":"auto"}));
         }
-        match calculate(&v) {
+        match calculated {
             Ok(s)=>{
                 if entry=="update-wheel" {
                     let mut edit_hint=if v["edit_action"].as_str()==Some("variant") {
                         "A new wheel will be generated. The original stays unchanged.".to_string()
-                    } else {"Update the existing wheel. Hub, radial pilot and bore profile can change together when the history passes validation.".to_string()};
+                    } else {"Update this wheel in place, keeping its identity.".to_string()};
                     if v["edit_action"].as_str()!=Some("variant") {
                         if let Ok(rec)=stored(&s.name) {if let Ok(old)=calculate(&rec["config"]) {
                             let changes=topology_changes(&old,&s);
-                            patches.insert("hub_h".into(),json!({"hint":format!("Saved hub: {:.2} mm. Requested: {:.2} mm.",old.hub_h,s.hub_h)}));
+                            if (old.hub_h-s.hub_h).abs()>1e-8{patches.insert("hub_h".into(),json!({"hint":format!("Hub: {:.2} → {:.2} mm.",old.hub_h,s.hub_h)}));}
                             if !changes.is_empty(){
-                                edit_hint=format!("Structural changes: {}. The existing wheel will be rebuilt in dependency order if the history and geometry pass validation.",changes.join(", "));
+                                edit_hint=format!("Structural changes: {}. History and geometry will be checked.",changes.join(", "));
                             }
                         }}
                     }
                     patches.insert("edit_action".into(),json!({"hint":edit_hint}));
                 }
+                patches.insert("flat_span".into(),json!({"hint":format!("Measured shaft: {:.2} mm. Enter a value strictly between {:.3} and {:.3} mm. Bore allowance is added separately.",s.shaft,s.shaft/2.0,s.shaft)}));
                 let hint=summarize(&s,key!="n");
                 patches.insert(key.into(),json!({"hint":hint}));
+                if s.hub_h>0.0{patches.insert("hub_d".into(),json!({"hint":format!("Bore Ø {:.2} mm · Hub wall {:.2} mm.",s.shaft+s.fit,(s.hub_d-s.shaft-s.fit)/2.0)}));}
+                patches.insert("width".into(),json!({"hint":format!("Wheel {:.2} mm · Total height {:.2} mm · Pocket Ø {:.2} mm.",s.w,s.w+s.hub_h,s.d+2.0*s.t)}));
+                if s.screw{patches.insert("screw_d".into(),json!({"hint":format!("Unthreaded pilot. Minimum hub height {:.2} mm; radial wall must be at least 1.00 mm.",s.screw_d+2.0)}));}
                 patches.insert("travel".into(),json!({"hint":format!("Nominal travel {:.4} mm per pulse; {:.0} pulses for this travel.",s.report["travel_per_microstep"].as_f64().unwrap_or(0.0),s.report["motor_microsteps_for_travel"].as_f64().unwrap_or(0.0))}));
                 patches.insert("preset".into(),json!({"hint":format!("Bead {:.2} × {:.2} mm; pitch {:.2} mm; cord {:.2} mm.",s.report["ball_radial_diameter"].as_f64().unwrap_or(0.0),s.report["ball_tangential_length"].as_f64().unwrap_or(0.0),s.report["pitch"].as_f64().unwrap_or(0.0),s.report["cord_diameter"].as_f64().unwrap_or(0.0))}));
-            }, Err(_)=>{patches.insert(key.into(),json!({"hint":"Review the dimensions or choose Automatic under Wheel option. Microsteps must be a power of two (1–256)."}));}
+            }, Err(PluginError::InvalidInput(failure))=>{
+                let hint=format!("Review {}: {}",failure.field,failure.reason);
+                patches.insert(key.into(),json!({"hint":hint}));
+                if ["candidate","micro","shaft","flat_span","width","hub_h","hub_d","screw_d","d","a","p","cord","clear","target_pitch_diameter","n"].contains(&failure.field.as_str())&&failure.field!=key{
+                    let patch=patches.entry(failure.field).or_insert_with(||json!({}));
+                    patch["hint"]=json!(failure.reason);
+                }
+            }, Err(_)=>{patches.insert(key.into(),json!({"hint":"Unable to calculate the wheel. Review your inputs."}));}
+        }
+        // SolidCraft 0.65 rejects the whole hook reply if any hint contains
+        // a control character or exceeds 1024 UTF-8 bytes.
+        for patch in patches.values_mut(){
+            if let Some(hint)=patch["hint"].as_str(){
+                let mut clean=String::new();
+                for ch in hint.chars(){
+                    let ch=if ch.is_control(){' '}else{ch};
+                    if clean.len()+ch.len_utf8()>1024{break;}
+                    clean.push(ch);
+                }
+                patch["hint"]=json!(clean);
+            }
         }
         Ok(Value::Object(patches).to_string())
     }

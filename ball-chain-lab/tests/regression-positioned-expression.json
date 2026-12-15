@@ -1,0 +1,17 @@
+{
+  "entry": "regression-positioned",
+  "params": {
+    "mode": "expression"
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "passed": true,
+        "mode": "expression"
+      }
+    },
+    "model": {
+      "body_count": 1
+    }
+  }
+}

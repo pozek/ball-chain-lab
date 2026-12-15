@@ -1,0 +1,17 @@
+{
+  "entry": "regression-positioned",
+  "params": {
+    "mode": "successive"
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "passed": true,
+        "mode": "successive"
+      }
+    },
+    "model": {
+      "body_count": 2
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "entry": "calculate",
+  "params": {
+    "hub_h": 0,
+    "screw": true,
+    "screw_d": 2.5
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "can_generate": false,
+        "verdict": "Not feasible"
+      }
+    }
+  }
+}

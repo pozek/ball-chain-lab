@@ -1,0 +1,16 @@
+{
+  "entry": "calculate",
+  "params": {
+    "shaft_profile": "d-flat",
+    "shaft": 5,
+    "flat_span": 5
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "can_generate": false,
+        "verdict": "Not feasible"
+      }
+    }
+  }
+}

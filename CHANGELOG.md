@@ -2,6 +2,24 @@
 
 Historical entries were reconstructed from distributed source archives. Validation describes reported host runs, not CI results.
 
+## [0.5.0] — Form and documentation stabilization (development)
+
+Improve Create/Edit Wheel section order, mechanical fit labels, live dimensional hints and specific validation feedback. Reuse successful sizing results when building alternatives. Update the illustrated offline guide, diagram identifiers, navigation and troubleshooting; add two non-generatable calculation fixtures (51 total). Preserve geometry, saved input keys, document data format, permissions, native Move/Copy behavior and default host-call budget. First candidate: 51/51 CLI fixtures passed. Follow-up GUI polish: compact labels and result hints; fold optional sections by default in Create Wheel and calculation-only sections in both forms. Keep hub/pilot controls accessible to disable a saved pilot. 51/51 CLI fixtures passed. GUI review exposed a rejected dynamic field-hook reply: SolidCraft 0.65.0 forbids control characters in hints. Replace newline with a printable separator and sanitize all generated hints to the host's UTF-8 byte limit. GUI revalidation pending.
+
+## [0.4.3] — Structural edits after fixed rigid Moves (development)
+
+Support selected wheels with fixed-axis rotations and successive rigid moves. Preserve native Move definitions; measure local axial height via timeline rollback/restore and check transformed centre of mass, volume and world bounds. Retain independent wheel checks and reject copies, referenced and expression-driven moves. Replace the former negative rotation fixture with a positive geometry comparison, add Z-axis and mixed-transform fixtures and an expression guard fixture (49 total, including the separate mixed-motion edit cycle). Keep the default 256 host-call budget by splitting the mixed-motion reference comparison and repeated edit cycle into separate fixtures. 49/49 host fixtures passed on the developer's Mac; GUI acceptance reported OK on 2026-12-15.
+
+## [0.4.2] — Independent native wheel moves (development)
+
+Accept a verified independent earlier wheel's fixed Move and a fixed rotation belonging to an independent wheel other than the one being structurally edited. Check unchanged Move definitions, independent body geometry and wheel history. Provide reason-specific Move errors and add a 45th regression fixture reproducing the GUI sequence. Structural edits of a selected rotated wheel and copies remain guarded. Pending host and GUI validation.
+
+## [0.4.1] — Support fixed native wheel translations (development)
+
+Recognize fixed single-wheel Move definitions, preserve the positioning feature and verify placement after structural editing. Improve D-flat validation hints and error details. Rotations, copies, construction-linked and expression-driven moves remain protected.
+
+**Validation:** 44 fixtures included; not yet run.
+
 ## [0.4.0] — Combine structural edits and protect independent wheels
 
 Apply hub, bore and pilot changes together; edit earlier independently managed wheels; reject unmanaged downstream history.

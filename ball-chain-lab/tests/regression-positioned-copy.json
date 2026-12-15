@@ -1,0 +1,17 @@
+{
+  "entry": "regression-positioned",
+  "params": {
+    "mode": "copy"
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "passed": true,
+        "mode": "copy"
+      }
+    },
+    "model": {
+      "body_count": 2
+    }
+  }
+}
