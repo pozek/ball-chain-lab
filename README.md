@@ -4,6 +4,13 @@
 
 **Parametric ball-chain sprocket generator for SolidCraft CAD.**
 
+<p align="center">
+  <a href="https://github.com/pozek/ball-chain-lab/releases/latest"><img src="https://img.shields.io/badge/Download-Plugin-21883e?style=for-the-badge" alt="Download plugin"></a>
+  <a href="https://pozek.github.io/ball-chain-lab/"><img src="https://img.shields.io/badge/User-Guide-326a91?style=for-the-badge" alt="Online user guide"></a>
+  <a href="https://github.com/pozek/ball-chain-lab/issues"><img src="https://img.shields.io/badge/Feedback-Issues-617384?style=for-the-badge" alt="Feedback and issues"></a>
+</p>
+
+
 ![Preview version](https://img.shields.io/badge/preview-v0.5.1-blue) ![SolidCraft](https://img.shields.io/badge/SolidCraft-0.65.0%2B-415a77) ![Rust](https://img.shields.io/badge/Rust-WASM-b7410e) ![Host fixtures](https://img.shields.io/badge/v0.5.1-51%2F51%20passed-2e8658)
 
 Design a sprocket around the chain you actually have and the space available. Ball Chain Lab translates bead size, pitch, clearance and mechanical fit into native, editable CAD geometry. It is an independent plugin, not an official SolidCraft product.
@@ -28,7 +35,7 @@ Design a sprocket around the chain you actually have and the space available. Ba
 3. Review the recommended wheel and preview. Apply to generate native CAD geometry.
 4. Select a generated wheel and open **Edit Wheel** to change its saved configuration, or choose **Create separate variant** to preserve the original.
 
-In-app **Ball Chain Help** offers illustrated choices and live explanations. For full-size zoomable diagrams, extract `User-Guide.html` from the installable ZIP or download it as a separate asset from the matching [GitHub Release](https://github.com/pozek/ball-chain-lab/releases) when available. Open it locally in your browser. A public online guide is planned; see [documentation publishing](docs/PUBLISHING-GUIDE.md).
+In-app **Ball Chain Help** offers illustrated choices and live explanations. For full-size zoomable diagrams, extract `User-Guide.html` from the installable ZIP or download it as a separate asset from the matching [GitHub Release](https://github.com/pozek/ball-chain-lab/releases) when available. Open it locally in your browser. The [illustrated online guide](https://pozek.github.io/ball-chain-lab/) is also available through GitHub Pages.
 
 ## Compatibility and status
 
