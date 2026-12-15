@@ -1,0 +1,12 @@
+{
+  "entry": "generate",
+  "params": {
+    "mode": "n",
+    "n": 16
+  },
+  "expect": {
+    "model": {
+      "body_count": 1
+    }
+  }
+}

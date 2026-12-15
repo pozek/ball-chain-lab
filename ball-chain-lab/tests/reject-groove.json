@@ -1,0 +1,13 @@
+{
+  "entry": "generate",
+  "params": {
+    "preset": "custom",
+    "d": 4.5,
+    "p": 6,
+    "cord": 4,
+    "width": 4.8
+  },
+  "expect": {
+    "error": "invalid_input"
+  }
+}

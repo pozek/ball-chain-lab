@@ -1,0 +1,17 @@
+{
+  "entry": "calculate",
+  "params": {
+    "preset": "oval-6.2-4.5-12",
+    "mode": "n",
+    "n": 12
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "pockets": 12,
+        "oval": true,
+        "can_generate": false
+      }
+    }
+  }
+}

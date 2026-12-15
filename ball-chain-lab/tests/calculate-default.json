@@ -1,6 +1,9 @@
 {
   "entry": "calculate",
-  "params": {},
+  "params": {
+    "mode": "n",
+    "n": 16
+  },
   "expect": {
     "reply": {
       "result": {

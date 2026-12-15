@@ -1,0 +1,20 @@
+{
+  "entry": "calculate",
+  "params": {
+    "preset": "3.2-4",
+    "mode": "d",
+    "diameter_basis": "envelope",
+    "rule": "below",
+    "target_pitch_diameter": 35,
+    "shaft": 8
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "pockets": 23,
+        "target_possible": true,
+        "can_generate": true
+      }
+    }
+  }
+}

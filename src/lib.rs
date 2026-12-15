@@ -1,6 +1,8 @@
-wit_bindgen::generate!({ path: "wit", world: "command-plugin" });
+#![recursion_limit = "512"]
+wit_bindgen::generate!({ path: "wit", world: "command-dialog-plugin" });
 use craft::plugin::{commands, control, types::{FieldFailure, PluginError}};
 use exports::craft::plugin::entry::Guest;
+use exports::craft::plugin::dialog_provider::Guest as DialogGuest;
 use serde_json::{json, Value};
 use std::f64::consts::PI;
 struct Plugin;
@@ -18,14 +20,24 @@ fn string<'a>(v:&'a Value,k:&str,default:&'a str)->Result<&'a str,PluginError>{
     if let Some(x)=v.get(k){x.as_str().ok_or_else(||invalid(k,"Expected text"))}else{Ok(default)}
 }
 fn radius(p:f64,n:u32)->f64 {p/(2.0*(PI/n as f64).sin())}
-fn choose(p:f64,target:f64,rule:&str)->(u32,bool){
-    let mut best:Option<(u32,f64)>=None; let mut fallback=(6,f64::INFINITY);
-    for n in 6..=80 {let dp=2.0*radius(p,n);let e=(dp-target).abs(); if e<fallback.1 {fallback=(n,e);}
-      if (rule=="below" && dp>target+1e-10)||(rule=="above" && dp<target-1e-10){continue;}
-      if best.map_or(true,|b|e<b.1){best=Some((n,e));}}
-    best.map(|b|(b.0,true)).unwrap_or((fallback.0,false))
+// The wheel blank has radius Rp; the envelope includes the beads, clearance and guide reserve.
+fn diameter(p:f64,n:u32,d:f64,a:f64,t:f64,g:f64,basis:&str)->f64 {
+    2.0*radius(p,n)+if basis=="envelope" {d.max(a)+2.0*t+2.0*g} else {0.0}
 }
-struct Spec {d:f64,a:f64,p:f64,c:f64,t:f64,g:f64,w:f64,shaft:f64,fit:f64,n:u32,r:f64,h:f64,depth:f64,groove:f64,hub_d:f64,hub_h:f64,name:String, report:Value, bad:Vec<String>}
+fn fits(rule:&str,size:f64,target:f64)->bool {
+    match rule {"below"=>size<=target+1e-9,"above"=>size>=target-1e-9,_=>true}
+}
+fn geometry_errors(n:u32,p:f64,d:f64,a:f64,c:f64,t:f64,w:f64,bore:f64,hub_d:f64,hub_h:f64)->Vec<String>{
+    let r=radius(p,n);let h=r*(1.0-(PI/n as f64).cos());let mut bad=Vec::new();
+    if p<=a || p-a-2.0*t<=0.0 {bad.push("Adjacent bead pockets overlap. Use a longer pitch or less clearance; increasing the wheel diameter alone will not solve this.".into());}
+    if r-d/2.0-t<=bore/2.0 {bad.push("The pockets intersect the bore. Increase the wheel diameter or use a smaller shaft.".into());}
+    if c>=d.min(a){bad.push("The cord is not thinner than the bead. Check your chain measurements.".into());}
+    if w<=d+2.0*t {bad.push("Wheel thickness must exceed the pocket diameter. Increase wheel thickness.".into());}
+    if r-h-c/2.0-t<=bore/2.0 || c+2.0*t>=w {bad.push("The cord groove would intersect the bore or split the wheel. Increase wheel size or thickness.".into());}
+    if hub_h>0.0 && (hub_d<=bore || hub_d/2.0>=r-d/2.0-t){bad.push("The hub must surround the bore and fit inside the pocket ring. Change hub diameter or wheel size.".into());}
+    bad
+}
+struct Spec {d:f64,t:f64,w:f64,shaft:f64,fit:f64,n:u32,r:f64,depth:f64,groove:f64,hub_d:f64,hub_h:f64,name:String, report:Value, bad:Vec<String>}
 fn calculate(v:&Value)->Result<Spec,PluginError>{
     let preset=string(v,"preset","4.5-6")?;
     let (d,a,p,c)=match preset {
@@ -33,21 +45,43 @@ fn calculate(v:&Value)->Result<Spec,PluginError>{
        "custom"|"custom-oval"=>{let d=num(v,"d",4.5,0.5,15.0)?;let a=if preset=="custom-oval"{num(v,"a",4.5,0.5,20.0)?}else{d};(d,a,num(v,"p",6.0,0.6,40.0)?,num(v,"cord",1.8,0.1,8.0)?)}, _=>return Err(invalid("preset","Unknown preset"))};
     let t=num(v,"clear",0.15,0.0,2.0)?;let g=num(v,"guide",0.5,0.0,5.0)?;let w=num(v,"width",8.0,1.0,40.0)?;let shaft=num(v,"shaft",5.0,1.0,25.0)?;let fit=num(v,"shaft_fit",0.0,0.0,2.0)?;
     let hub_d=num(v,"hub_d",12.0,1.0,100.0)?;let hub_h=num(v,"hub_h",0.0,0.0,40.0)?;
-    let mode=string(v,"mode","n")?;let rule=string(v,"rule","nearest")?;if !["nearest","below","above"].contains(&rule){return Err(invalid("rule","Unknown rule"));}
-    let target=num(v,"target",31.0,1.0,1000.0)?;
-    let (n,possible)=match mode{"n"=>(int(v,"n",16.0,6.0,80.0)?,true),"d"=>choose(p,target,rule),_=>return Err(invalid("mode","Unknown mode"))};
+    let mode=string(v,"mode","d")?;let rule=string(v,"rule","below")?;
+    if !["nearest","below","above"].contains(&rule){return Err(invalid("rule","Unknown sizing rule"));}
+    let basis=string(v,"diameter_basis","envelope")?;
+    if !["envelope","wheel","pitch"].contains(&basis){return Err(invalid("diameter_basis","Unknown diameter reference"));}
+    let target=num(v,"target_pitch_diameter",35.0,1.0,1000.0)?;
+    let bore=shaft+fit;
+    let mut candidates:Vec<(u32,f64,bool)>= (6..=80).map(|n| {
+        let size=diameter(p,n,d,a,t,g,basis);
+        let good=geometry_errors(n,p,d,a,c,t,w,bore,hub_d,hub_h).is_empty();
+        (n,size,good)
+    }).collect();
+    candidates.sort_by(|x,y|(x.1-target).abs().total_cmp(&(y.1-target).abs()).then(x.0.cmp(&y.0)));
+    let recommended=candidates.iter().find(|x|x.2&&fits(rule,x.1,target)).copied();
+    let fallback=candidates.iter().find(|x|x.2).copied().unwrap_or(candidates[0]);
+    let (n,possible)=match mode {"n"=>(int(v,"n",16.0,6.0,80.0)?,true),"d"=>(recommended.unwrap_or(fallback).0,recommended.is_some()),_=>return Err(invalid("mode","Unknown sizing mode"))};
     let steps=int(v,"steps",200.0,1.0,2000.0)?;let micro=int(v,"micro",16.0,1.0,256.0)?;if !micro.is_power_of_two(){return Err(invalid("micro","Expected power of two"));}
     let travel=num(v,"travel",1000.0,0.0,50000.0)?;
     let r=radius(p,n);let h=r*(1.0-(PI/n as f64).cos());let depth=h+c/2.0+t;let groove=c+2.0*t;
-    let advance=n as f64*p;let bridge=p-a-2.0*t;let wall=r-(d/2.0+t)-(shaft+fit)/2.0;let mut bad=Vec::new();let mut warn=Vec::new();
-    if p<=a {bad.push("Pitch must exceed tangential bead length".into());} if bridge<=0.0 {bad.push("Pockets overlap".into());}else if bridge<0.8 {warn.push("Thin estimated bridge");}
-    if wall<=0.0 {bad.push("Pocket intersects shaft bore".into());}else if wall<2.0 {warn.push("Thin estimated shaft wall");}
-    if c>=d.min(a){bad.push("Cord must be smaller than bead".into());}
-    if w<d+2.0*t {warn.push("Wheel thickness less than pocket diameter");} if n<10 {warn.push("Check polygon effect");} if !possible {warn.push("Target rule cannot be satisfied in range 6–80");}
-    if (a-d).abs()>1e-9 {warn.push("Oval calculation is approximate; oval CAD not implemented");}
+    let advance=n as f64*p;let bridge=p-a-2.0*t;let wall=r-(d/2.0+t)-bore/2.0;
+    let mut bad=geometry_errors(n,p,d,a,c,t,w,bore,hub_d,hub_h);let mut warn=Vec::new();
+    let size=diameter(p,n,d,a,t,g,basis);
+    let min_size=candidates.iter().filter(|x|x.2).map(|x|x.1).reduce(f64::min);
+    let max_size=candidates.iter().filter(|x|x.2).map(|x|x.1).reduce(f64::max);
+    if mode=="d" && !possible {
+        if let (Some(lo),Some(hi))=(min_size,max_size){bad.push(format!("No feasible wheel meets your diameter rule. The feasible range is {:.2} to {:.2} mm (6–80 pockets). Change the diameter limit, chain or shaft.",lo,hi));}
+        else if bad.is_empty(){bad.push("No feasible wheel found. Review the chain, shaft and thickness.".into());}
+    }
+    if bridge>0.0 && bridge<0.8 {warn.push("Thin estimated bridge: test the printed part for strength.");}
+    if wall>0.0 && wall<2.0 {warn.push("Limited material around the shaft: consider a larger wheel.");}
+    if n<10 {warn.push("Low pocket count: chain movement may be uneven. Consider a larger wheel.");}
+    if rule=="nearest" && mode=="d" && size>target+1e-9 {warn.push("Nearest option exceeds the target. Use Maximum diameter for a strict space limit.");}
+    let oval=preset.starts_with("oval-")||preset=="custom-oval"||(a-d).abs()>1e-9;
+    if oval {warn.push("Oval beads: sizing is approximate; 3D generation is not supported yet.");}
+    let alternatives:Vec<Value>=candidates.iter().filter(|x|x.2).take(5).map(|x|json!({"pockets":x.0,"diameter":x.1,"pitch_diameter":2.0*radius(p,x.0),"delta":x.1-target,"meets_rule":fits(rule,x.1,target)})).collect();
     let name=string(v,"body_name","BallChainWheel")?.to_string();if name.trim().is_empty(){return Err(invalid("body_name","Name must not be empty"));}
-    let report=json!({"preset":preset,"units":"mm","pockets":n,"ball_radial_diameter":d,"ball_tangential_length":a,"pitch":p,"cord_diameter":c,"radial_clearance":t,"wheel_width":w,"shaft_diameter":shaft,"shaft_diametral_allowance":fit,"pitch_radius":r,"pitch_diameter":2.0*r,"target_delta":2.0*r-target,"target_possible":possible,"angle_degrees":360.0/n as f64,"chain_advance_per_revolution":advance,"pocket_radial_diameter":d+2.0*t,"pocket_tangential_diameter":a+2.0*t,"guide_envelope_diameter":2.0*r+d.max(a)+2.0*t+2.0*g,"ball_envelope_diameter":2.0*r+d.max(a),"pocket_bridge_estimate":bridge,"chord_sagitta":h,"cord_groove_min_width":groove,"cord_groove_min_depth_below_pitch_radius":depth,"estimated_wall_to_shaft":wall,"travel_per_full_step":advance/steps as f64,"travel_per_microstep":advance/(steps*micro) as f64,"motor_microsteps_for_travel":(travel/advance*(steps*micro) as f64).round(),"motor_revolutions_for_travel":travel/advance,"warnings":warn,"errors":bad,"cad_validated":false});
-    Ok(Spec{d,a,p,c,t,g,w,shaft,fit,n,r,h,depth,groove,hub_d,hub_h,name,report,bad})
+    let report=json!({"preset":preset,"units":"mm","pockets":n,"ball_radial_diameter":d,"ball_tangential_length":a,"pitch":p,"cord_diameter":c,"radial_clearance":t,"wheel_width":w,"shaft_diameter":shaft,"shaft_diametral_allowance":fit,"pitch_radius":r,"pitch_diameter":2.0*r,"target_delta":size-target,"diameter_basis":basis,"requested_diameter":target,"selected_diameter":size,"wheel_outside_diameter":2.0*r,"minimum_feasible_diameter":min_size,"maximum_feasible_diameter":max_size,"alternatives":alternatives,"oval":oval,"can_generate":bad.is_empty()&&!oval,"verdict":if !bad.is_empty(){"Not feasible"}else if oval{"Sizing only"}else if !warn.is_empty(){"Feasible with cautions"}else{"Geometrically feasible"},"target_possible":possible,"angle_degrees":360.0/n as f64,"chain_advance_per_revolution":advance,"pocket_radial_diameter":d+2.0*t,"pocket_tangential_diameter":a+2.0*t,"guide_envelope_diameter":2.0*r+d.max(a)+2.0*t+2.0*g,"ball_envelope_diameter":2.0*r+d.max(a),"pocket_bridge_estimate":bridge,"chord_sagitta":h,"cord_groove_min_width":groove,"cord_groove_min_depth_below_pitch_radius":depth,"estimated_wall_to_shaft":wall,"travel_per_full_step":advance/steps as f64,"travel_per_microstep":advance/(steps*micro) as f64,"motor_microsteps_for_travel":(travel/advance*(steps*micro) as f64).round(),"motor_revolutions_for_travel":travel/advance,"warnings":warn,"errors":bad,"cad_validated":false});
+    Ok(Spec{d,t,w,shaft,fit,n,r,depth,groove,hub_d,hub_h,name,report,bad})
 }
 fn call(id:&str,args:Value)->Result<(),PluginError>{
     let raw=commands::run(id,&args.to_string())?;let result:Value=serde_json::from_str(&raw).map_err(|e|invalid("host_reply",e))?;
@@ -55,7 +89,7 @@ fn call(id:&str,args:Value)->Result<(),PluginError>{
 }
 fn generate(s:&Spec)->Result<(),PluginError>{
     if !s.bad.is_empty(){return Err(invalid("geometry",s.bad.join("; ")));}
-    if (s.a-s.d).abs()>1e-9{return Err(invalid("preset","3D generation for spherical beads only in v0.1"));}
+    if s.report["oval"]==true{return Err(invalid("preset","Oval bead sizing is available, but 3D generation currently supports spherical beads only."));}
     if s.w <= s.d+2.0*s.t {return Err(invalid("width","Use thickness greater than pocket diameter for this prototype"));}
     if s.r-s.depth <= (s.shaft+s.fit)/2.0 || s.groove>=s.w {return Err(invalid("cord","Groove intersects shaft or spans wheel width"));}
     if s.hub_h>0.0 && (s.hub_d<=s.shaft+s.fit || s.hub_d/2.0>=s.r-s.d/2.0-s.t){return Err(invalid("hub_d","Hub must fit inside pocket ring and surround bore"));}
@@ -80,9 +114,53 @@ fn generate(s:&Spec)->Result<(),PluginError>{
 impl Guest for Plugin {
     fn execute(entry:String,params:String)->Result<String,PluginError>{
         let p:Value=serde_json::from_str(&params).map_err(|e|invalid("params",e))?;
+        if entry=="help" {return Ok(json!({"topic":p.get("topic").and_then(Value::as_str).unwrap_or("start"),"guide":"See the illustrated topic selector or the included User-Guide.html."}).to_string());}
         let mut s=calculate(&p)?;
         match entry.as_str(){"calculate"=>{},"generate"=>{generate(&s)?;s.report["body"]=json!(s.name);},_=>return Err(invalid("entry","Unknown entry"))}
         Ok(s.report.to_string())
+    }
+}
+fn summarize(s:&Spec,show_target:bool)->String {
+    let r=&s.report;
+    let mut msg=format!("{} | {} pockets | wheel Ø {:.2} mm | chain + guide Ø {:.2} mm | travel {:.1} mm/rev.",r["verdict"].as_str().unwrap_or("Review"),s.n,2.0*s.r,r["guide_envelope_diameter"].as_f64().unwrap_or(0.0),r["chain_advance_per_revolution"].as_f64().unwrap_or(0.0));
+    if show_target && r["target_possible"]==true {if let Some(delta)=r["target_delta"].as_f64(){msg.push_str(&format!(" Target difference: {:+.2} mm.",delta));}}
+    for key in ["errors","warnings"] {if let Some(items)=r[key].as_array(){for item in items {if let Some(t)=item.as_str(){if msg.len()+t.len()<880 {msg.push(' ');msg.push_str(t);}}}}}
+    msg
+}
+fn help_text(topic:&str)->&'static str { match topic {
+ "chain-3.2-4"=>"Spherical beads: 3.2 mm diameter, 4 mm pitch, nominal cord 1 mm. Verify with a caliper. The small pitch allows compact wheels, but the bridges are narrow.",
+ "chain-3.8-9"=>"Spherical beads: 3.8 mm diameter, 9 mm pitch, nominal cord 1.2 mm. Verify actual dimensions.",
+ "chain-4.5-6"=>"Spherical beads: 4.5 mm diameter, 6 mm pitch, nominal cord 1.8 mm. This is the default preset.",
+ "chain-4.5-6.2"=>"Spherical beads: 4.5 mm diameter, 6.2 mm pitch, nominal cord 1.8 mm. The small difference from 6 mm pitch matters over a full revolution.",
+ "chain-4.5-12"=>"Spherical beads: 4.5 mm diameter, 12 mm pitch, nominal cord 1.8 mm. Longer pitch means a larger wheel for the same pocket count.",
+ "chain-oval-6.2-4.5-12"=>"Oval bead: 6.2 mm along the chain, 4.5 mm across, 12 mm pitch. Nominal cord 1.8 mm. Approximate sizing only; no CAD generation.",
+ "chain-oval-6.5-5.8-13.5"=>"Oval bead: 6.5 mm along the chain, 5.8 mm across, 13.5 mm pitch. Nominal cord 2 mm. Approximate sizing only; no CAD generation.",
+ "measure"=>"Measure the bead width across the chain, bead length along the chain, and cord diameter. Measure across 11 beads (10 pitch intervals) and divide the centre-to-centre distance by 10. For equal spherical beads, outside-to-outside distance minus one bead diameter gives the centre distance.",
+ "diameters"=>"Wheel outside diameter is the blank diameter (also the pitch diameter in this design). The chain and guide envelope includes the beads, radial clearance and guide reserve. Use Maximum envelope when space is restricted. The guide itself is not generated.",
+ "clearance"=>"Radial bead clearance is added on both sides: pocket diameter = bead diameter + 2 × clearance. Bore allowance is diametral and is added once to the shaft diameter. Test printed tolerances on your printer.",
+ "groove"=>"The open cord channel is calculated from chain pitch, cord diameter and clearance. The cord follows chords, not the circular arc. Wheel thickness must exceed pocket diameter; the groove must not reach the bore.",
+ "hub"=>"Shaft diameter plus bore allowance defines the bore. Set hub extension to zero to omit it. The hub must surround the bore and stay inside the pocket ring. No D-flat or set screw is modelled yet.",
+ "motor"=>"Chain advance per revolution = pocket count × pitch. Divide by full steps per revolution and microsteps per step for nominal travel per pulse. Actual positioning depends on motor, load and missed steps.",
+ "limits"=>"Only spherical bead pockets are generated. Oval presets are for approximate sizing. The plugin checks geometry, not torque, strength or safety. Test engagement and retention with a real chain. Keep blind cords away from children.",
+ _=>"Select your chain, choose a maximum diameter and enter the shaft size. Read the live recommendation and nearby options, then enable Preview to inspect the solid. Generate Wheel commits the model. Select another topic for an illustrated explanation."
+}}
+impl DialogGuest for Plugin {
+    fn update_fields(entry:String,values:String)->Result<String,PluginError>{
+        let v:Value=serde_json::from_str(&values).map_err(|e|invalid("params",e))?;
+        if entry=="help" {return Ok(json!({"topic":{"hint":help_text(v["topic"].as_str().unwrap_or("start"))}}).to_string());}
+        if entry!="generate" {return Ok("{}".into());}
+        let key=if v["mode"].as_str()==Some("n"){"n"}else{"target_pitch_diameter"};
+        let mut patches=serde_json::Map::new();
+        match calculate(&v) {
+            Ok(s)=>{
+                let mut hint=summarize(&s,key!="n");
+                if key!="n" {if let Some(rows)=s.report["alternatives"].as_array(){let opts:Vec<String>=rows.iter().map(|x|format!("{} pockets / {:.2} mm{}",x["pockets"],x["diameter"].as_f64().unwrap_or(0.0),if x["meets_rule"]==true{""}else{" (outside rule)"})).collect();if !opts.is_empty()&&hint.len()+opts.join("; ").len()<980{hint.push_str(" Nearby: ");hint.push_str(&opts.join("; "));}}}
+                patches.insert(key.into(),json!({"hint":hint}));
+                if v["advanced"]==true {patches.insert("travel".into(),json!({"hint":format!("Nominal travel {:.4} mm per pulse; {:.0} pulses for this travel.",s.report["travel_per_microstep"].as_f64().unwrap_or(0.0),s.report["motor_microsteps_for_travel"].as_f64().unwrap_or(0.0))}));}
+                patches.insert("preset".into(),json!({"hint":format!("Bead {:.2} × {:.2} mm; pitch {:.2} mm; cord {:.2} mm.",s.report["ball_radial_diameter"].as_f64().unwrap_or(0.0),s.report["ball_tangential_length"].as_f64().unwrap_or(0.0),s.report["pitch"].as_f64().unwrap_or(0.0),s.report["cord_diameter"].as_f64().unwrap_or(0.0))}));
+            }, Err(_)=>{patches.insert(key.into(),json!({"hint":"Check the entered dimensions and motor settings. Microsteps must be a power of two (1–256)."}));}
+        }
+        Ok(Value::Object(patches).to_string())
     }
 }
 export!(Plugin);

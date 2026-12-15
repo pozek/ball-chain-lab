@@ -1,0 +1,10 @@
+{
+  "entry": "generate",
+  "params": {
+    "mode": "d",
+    "target_pitch_diameter": 8
+  },
+  "expect": {
+    "error": "invalid_input"
+  }
+}
