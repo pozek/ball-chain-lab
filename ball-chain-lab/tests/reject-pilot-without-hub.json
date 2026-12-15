@@ -1,0 +1,9 @@
+{
+  "entry": "generate",
+  "params": {
+    "screw": true
+  },
+  "expect": {
+    "error": "invalid_input"
+  }
+}

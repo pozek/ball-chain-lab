@@ -1,0 +1,14 @@
+{
+  "entry": "generate",
+  "params": {
+    "hub_h": 6,
+    "hub_d": 12,
+    "screw": true,
+    "screw_d": 2.5
+  },
+  "expect": {
+    "model": {
+      "body_count": 1
+    }
+  }
+}

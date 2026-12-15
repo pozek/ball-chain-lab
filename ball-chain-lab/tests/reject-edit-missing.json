@@ -1,0 +1,11 @@
+{
+  "entry": "edit-wheel",
+  "params": {
+    "bodies": [
+      "MissingWheel"
+    ]
+  },
+  "expect": {
+    "error": "invalid_input"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "entry": "last-settings",
+  "params": {},
+  "expect": {
+    "error": "invalid_input"
+  }
+}

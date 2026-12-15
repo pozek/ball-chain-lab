@@ -1,0 +1,12 @@
+{
+  "entry": "generate",
+  "params": {
+    "shaft_profile": "d-flat",
+    "flat_span": 4.5
+  },
+  "expect": {
+    "model": {
+      "body_count": 1
+    }
+  }
+}

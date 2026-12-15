@@ -1,0 +1,9 @@
+{
+  "entry": "update-wheel",
+  "params": {
+    "body_name": "MissingWheel"
+  },
+  "expect": {
+    "error": "invalid_input"
+  }
+}

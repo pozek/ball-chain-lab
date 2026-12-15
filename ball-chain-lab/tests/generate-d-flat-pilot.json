@@ -1,0 +1,16 @@
+{
+  "entry": "generate",
+  "params": {
+    "shaft_profile": "d-flat",
+    "flat_span": 4.5,
+    "hub_h": 6,
+    "hub_d": 12,
+    "screw": true,
+    "screw_d": 2.5
+  },
+  "expect": {
+    "model": {
+      "body_count": 1
+    }
+  }
+}

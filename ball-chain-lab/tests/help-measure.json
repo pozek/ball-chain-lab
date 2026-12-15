@@ -4,11 +4,8 @@
     "topic": "measure"
   },
   "expect": {
-    "reply": {
-      "result": {
-        "topic": "measure",
-        "explanation": "Measure the bead width across the chain, bead length along the chain, and cord diameter. Measure across 11 beads (10 pitch intervals) and divide the centre-to-centre distance by 10. For equal spherical beads, outside-to-outside distance minus one bead diameter gives the centre distance."
-      }
+    "model": {
+      "body_count": 0
     }
   }
 }

@@ -1,0 +1,15 @@
+{
+  "entry": "calculate",
+  "params": {
+    "candidate": "14",
+    "target_pitch_diameter": 35
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "pockets": 14,
+        "can_generate": true
+      }
+    }
+  }
+}

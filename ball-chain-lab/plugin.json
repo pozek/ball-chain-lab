@@ -1,11 +1,14 @@
 {
   "id": "ball-chain-lab",
   "name": "Ball Chain Lab",
-  "version": "0.2.2",
-  "description": "Select a bead chain and available diameter; receive live sizing recommendations and generate a spherical-pocket sprocket.",
+  "version": "0.3.0",
+  "description": "Parametric ball-chain sprockets with saved wheel settings, circular feature patterns and editable mechanical fit.",
   "capabilities": [
     "commands@0.2",
-    "dialog@0.1"
+    "dialog@0.1",
+    "forms@0.1",
+    "storage@0.1",
+    "user-storage@0.1"
   ],
   "runtime": {
     "module": "plugin.wasm",
@@ -150,6 +153,35 @@
               "maximum": 25,
               "unit": "mm"
             },
+            "shaft_profile": {
+              "type": "string",
+              "title": "Shaft profile",
+              "default": "round",
+              "oneOf": [
+                {
+                  "const": "round",
+                  "title": "Round bore"
+                },
+                {
+                  "const": "d-flat",
+                  "title": "D-shaped bore"
+                }
+              ],
+              "description": "Choose the actual motor shaft cross-section."
+            },
+            "flat_span": {
+              "type": "number",
+              "title": "D shaft across flat",
+              "default": 4.5,
+              "minimum": 0.1,
+              "maximum": 25,
+              "unit": "mm",
+              "description": "Distance from the flat to the opposite round side of the measured shaft. Bore allowance is added diametrally.",
+              "x-solidcraft-visible-when": {
+                "field": "shaft_profile",
+                "eq": "d-flat"
+              }
+            },
             "shaft_fit": {
               "type": "number",
               "title": "Extra diametral bore clearance",
@@ -181,6 +213,25 @@
               "minimum": 1,
               "maximum": 100,
               "unit": "mm"
+            },
+            "screw": {
+              "type": "boolean",
+              "title": "Radial set-screw pilot",
+              "default": false,
+              "description": "Drill a radial unthreaded pilot in the hub. A sufficiently tall hub is required."
+            },
+            "screw_d": {
+              "type": "number",
+              "title": "Pilot hole diameter",
+              "default": 2.5,
+              "minimum": 0.5,
+              "maximum": 8,
+              "unit": "mm",
+              "description": "Unthreaded hole diameter; choose for your intended tap or insert.",
+              "x-solidcraft-visible-when": {
+                "field": "screw",
+                "eq": true
+              }
             },
             "hub_h": {
               "type": "number",
@@ -247,6 +298,11 @@
                 }
               ],
               "description": "Envelope includes beads, radial clearance and guide reserve. Wheel outside and pitch diameters coincide in this prototype."
+            },
+            "candidate": {
+              "type": "string",
+              "default": "auto",
+              "description": "Automatic or explicit pocket count as text."
             }
           }
         },
@@ -257,7 +313,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
-          "title": "Ball Chain Lab",
+          "title": "Create Wheel",
           "x-solidcraft-icon": "icons/sprocket.svg",
           "x-solidcraft-field-order": "declared",
           "x-solidcraft-sections": "collapsible",
@@ -456,6 +512,17 @@
               },
               "description": "Desired diameter, interpreted using the reference and rule above."
             },
+            "candidate": {
+              "type": "string",
+              "title": "Wheel option",
+              "default": "auto",
+              "x-solidcraft-choices": "hook",
+              "description": "Automatic recommendation, or select a nearby feasible pocket count. Reset to Automatic after changing the size constraints.",
+              "x-solidcraft-visible-when": {
+                "field": "mode",
+                "eq": "d"
+              }
+            },
             "n": {
               "type": "integer",
               "title": "Pocket count",
@@ -478,6 +545,35 @@
               "description": "Measured motor shaft diameter.",
               "x-solidcraft-section": "03 · Mechanical fit"
             },
+            "shaft_profile": {
+              "type": "string",
+              "title": "Shaft profile",
+              "default": "round",
+              "oneOf": [
+                {
+                  "const": "round",
+                  "title": "Round bore"
+                },
+                {
+                  "const": "d-flat",
+                  "title": "D-shaped bore"
+                }
+              ],
+              "description": "Choose the actual motor shaft cross-section."
+            },
+            "flat_span": {
+              "type": "number",
+              "title": "D shaft across flat",
+              "default": 4.5,
+              "minimum": 0.1,
+              "maximum": 25,
+              "unit": "mm",
+              "description": "Distance from the flat to the opposite round side of the measured shaft. Bore allowance is added diametrally.",
+              "x-solidcraft-visible-when": {
+                "field": "shaft_profile",
+                "eq": "d-flat"
+              }
+            },
             "width": {
               "type": "number",
               "title": "Wheel thickness",
@@ -496,12 +592,50 @@
               "unit": "mm",
               "description": "Extra radius on each side of the bead."
             },
+            "hub_h": {
+              "type": "number",
+              "title": "Hub extension (zero disables)",
+              "default": 0,
+              "minimum": 0,
+              "maximum": 40,
+              "unit": "mm",
+              "description": "Axial extension of optional hub; zero disables.",
+              "x-solidcraft-section": "04 · Hub and fastening"
+            },
+            "hub_d": {
+              "type": "number",
+              "title": "Hub diameter",
+              "default": 12,
+              "minimum": 1,
+              "maximum": 100,
+              "unit": "mm",
+              "description": "Outer diameter of optional hub."
+            },
+            "screw": {
+              "type": "boolean",
+              "title": "Radial set-screw pilot",
+              "default": false,
+              "description": "Drill a radial unthreaded pilot in the hub. A sufficiently tall hub is required."
+            },
+            "screw_d": {
+              "type": "number",
+              "title": "Pilot hole diameter",
+              "default": 2.5,
+              "minimum": 0.5,
+              "maximum": 8,
+              "unit": "mm",
+              "description": "Unthreaded hole diameter; choose for your intended tap or insert.",
+              "x-solidcraft-visible-when": {
+                "field": "screw",
+                "eq": true
+              }
+            },
             "advanced": {
               "type": "boolean",
               "title": "Show advanced settings",
               "default": false,
-              "description": "Show optional bore fit, guide reserve, hub and motor calculations.",
-              "x-solidcraft-section": "04 · Optional settings"
+              "description": "Show bore allowance, guide reserve, motor calculations and wheel name.",
+              "x-solidcraft-section": "05 · Advanced settings"
             },
             "shaft_fit": {
               "type": "number",
@@ -528,32 +662,6 @@
                 "eq": true
               },
               "description": "Additional radial space around the chain; no guide body is generated."
-            },
-            "hub_h": {
-              "type": "number",
-              "title": "Hub extension (zero disables)",
-              "default": 0,
-              "minimum": 0,
-              "maximum": 40,
-              "unit": "mm",
-              "x-solidcraft-visible-when": {
-                "field": "advanced",
-                "eq": true
-              },
-              "description": "Axial extension of optional hub; zero disables."
-            },
-            "hub_d": {
-              "type": "number",
-              "title": "Hub diameter",
-              "default": 12,
-              "minimum": 1,
-              "maximum": 100,
-              "unit": "mm",
-              "x-solidcraft-visible-when": {
-                "field": "advanced",
-                "eq": true
-              },
-              "description": "Outer diameter of optional hub."
             },
             "steps": {
               "type": "integer",
@@ -608,10 +716,448 @@
           {
             "kind": "ribbon",
             "name": "Model",
-            "label": "Ball Chain Lab"
+            "label": "Create Wheel"
           }
         ],
         "dialog_hook": true
+      },
+      {
+        "name": "edit-wheel",
+        "effect": "read",
+        "slots": [
+          {
+            "kind": "ribbon",
+            "name": "Model",
+            "label": "Edit Wheel"
+          }
+        ],
+        "input_schema": {
+          "type": "object",
+          "title": "Edit Wheel",
+          "x-solidcraft-icon": "icons/edit.svg",
+          "x-solidcraft-submit-label": "Open Wheel Settings",
+          "properties": {
+            "bodies": {
+              "type": "array",
+              "title": "Select a Ball Chain Lab wheel",
+              "minItems": 1,
+              "maxItems": 1,
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "bodies"
+          ]
+        }
+      },
+      {
+        "name": "update-wheel",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "title": "Edit Wheel",
+          "x-solidcraft-icon": "icons/edit.svg",
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-sections": "collapsible",
+          "x-solidcraft-submit-label": "Update Wheel",
+          "properties": {
+            "preset": {
+              "type": "string",
+              "title": "Chain preset",
+              "default": "4.5-6",
+              "oneOf": [
+                {
+                  "const": "3.2-4",
+                  "title": "3.2 × 4 mm — spherical",
+                  "x-solidcraft-image": "images/3.2-4.png"
+                },
+                {
+                  "const": "3.8-9",
+                  "title": "3.8 × 9 mm — spherical",
+                  "x-solidcraft-image": "images/3.8-9.png"
+                },
+                {
+                  "const": "4.5-6",
+                  "title": "4.5 × 6 mm — spherical",
+                  "x-solidcraft-image": "images/4.5-6.png"
+                },
+                {
+                  "const": "4.5-6.2",
+                  "title": "4.5 × 6.2 mm — spherical",
+                  "x-solidcraft-image": "images/4.5-6.2.png"
+                },
+                {
+                  "const": "4.5-12",
+                  "title": "4.5 × 12 mm — spherical",
+                  "x-solidcraft-image": "images/4.5-12.png"
+                },
+                {
+                  "const": "oval-6.2-4.5-12",
+                  "title": "6.2 × 4.5 / 12 mm — oval (sizing only)",
+                  "x-solidcraft-image": "images/oval-6.2-4.5-12.png"
+                },
+                {
+                  "const": "oval-6.5-5.8-13.5",
+                  "title": "6.5 × 5.8 / 13.5 mm — oval (sizing only)",
+                  "x-solidcraft-image": "images/oval-6.5-5.8-13.5.png"
+                },
+                {
+                  "const": "custom",
+                  "title": "Custom — spherical",
+                  "x-solidcraft-image": "images/custom.png"
+                },
+                {
+                  "const": "custom-oval",
+                  "title": "Custom — oval (sizing only)",
+                  "x-solidcraft-image": "images/custom-oval.png"
+                }
+              ],
+              "description": "Select the measured bead diameter and centre-to-centre pitch. Preset cord sizes are indicative. Use Custom to enter actual dimensions.",
+              "x-solidcraft-section": "01 · Chain"
+            },
+            "d": {
+              "type": "number",
+              "title": "Custom radial bead diameter",
+              "default": 4.5,
+              "minimum": 0.5,
+              "maximum": 15,
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "preset",
+                "in": [
+                  "custom",
+                  "custom-oval"
+                ]
+              },
+              "description": "Bead width across the chain."
+            },
+            "a": {
+              "type": "number",
+              "title": "Custom oval tangential length",
+              "default": 4.5,
+              "minimum": 0.5,
+              "maximum": 20,
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "preset",
+                "eq": "custom-oval"
+              },
+              "description": "Bead length along the chain (oval only)."
+            },
+            "p": {
+              "type": "number",
+              "title": "Custom pitch",
+              "default": 6,
+              "minimum": 0.6,
+              "maximum": 40,
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "preset",
+                "in": [
+                  "custom",
+                  "custom-oval"
+                ]
+              },
+              "description": "Centre-to-centre distance between adjacent beads."
+            },
+            "cord": {
+              "type": "number",
+              "title": "Custom cord diameter",
+              "default": 1.8,
+              "minimum": 0.1,
+              "maximum": 8,
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "preset",
+                "in": [
+                  "custom",
+                  "custom-oval"
+                ]
+              },
+              "description": "Diameter of the connector or cord."
+            },
+            "mode": {
+              "type": "string",
+              "title": "Sizing mode",
+              "default": "d",
+              "oneOf": [
+                {
+                  "const": "d",
+                  "title": "Find a wheel by diameter"
+                },
+                {
+                  "const": "n",
+                  "title": "Specify pocket count"
+                }
+              ],
+              "description": "Find a wheel from available diameter, or set a pocket count manually.",
+              "x-solidcraft-section": "02 · Available space"
+            },
+            "diameter_basis": {
+              "type": "string",
+              "title": "Diameter reference",
+              "default": "envelope",
+              "oneOf": [
+                {
+                  "const": "envelope",
+                  "title": "Chain + guide envelope (recommended)"
+                },
+                {
+                  "const": "wheel",
+                  "title": "Wheel outside diameter"
+                },
+                {
+                  "const": "pitch",
+                  "title": "Pitch diameter"
+                }
+              ],
+              "x-solidcraft-visible-when": {
+                "field": "mode",
+                "eq": "d"
+              },
+              "description": "Envelope includes beads, radial clearance and guide reserve. Wheel outside and pitch diameters coincide in this prototype."
+            },
+            "rule": {
+              "type": "string",
+              "title": "Target rule",
+              "default": "below",
+              "oneOf": [
+                {
+                  "const": "below",
+                  "title": "Maximum diameter (never exceed)"
+                },
+                {
+                  "const": "nearest",
+                  "title": "Closest diameter (may exceed)"
+                },
+                {
+                  "const": "above",
+                  "title": "Minimum diameter"
+                }
+              ],
+              "x-solidcraft-visible-when": {
+                "field": "mode",
+                "eq": "d"
+              },
+              "description": "Maximum never exceeds your limit. Closest may exceed it. Minimum is at least the requested diameter."
+            },
+            "target_pitch_diameter": {
+              "type": "number",
+              "title": "Target diameter",
+              "default": 35,
+              "minimum": 1,
+              "maximum": 1000,
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "mode",
+                "eq": "d"
+              },
+              "description": "Desired diameter, interpreted using the reference and rule above."
+            },
+            "candidate": {
+              "type": "string",
+              "title": "Wheel option",
+              "default": "auto",
+              "x-solidcraft-choices": "hook",
+              "description": "Automatic recommendation, or select a nearby feasible pocket count. Reset to Automatic after changing the size constraints.",
+              "x-solidcraft-visible-when": {
+                "field": "mode",
+                "eq": "d"
+              }
+            },
+            "n": {
+              "type": "integer",
+              "title": "Pocket count",
+              "default": 16,
+              "minimum": 6,
+              "maximum": 80,
+              "x-solidcraft-visible-when": {
+                "field": "mode",
+                "eq": "n"
+              },
+              "description": "Number of bead pockets around one revolution."
+            },
+            "shaft": {
+              "type": "number",
+              "title": "Motor shaft diameter",
+              "default": 5,
+              "minimum": 1,
+              "maximum": 25,
+              "unit": "mm",
+              "description": "Measured motor shaft diameter.",
+              "x-solidcraft-section": "03 · Mechanical fit"
+            },
+            "shaft_profile": {
+              "type": "string",
+              "title": "Shaft profile",
+              "default": "round",
+              "oneOf": [
+                {
+                  "const": "round",
+                  "title": "Round bore"
+                },
+                {
+                  "const": "d-flat",
+                  "title": "D-shaped bore"
+                }
+              ],
+              "description": "Choose the actual motor shaft cross-section."
+            },
+            "flat_span": {
+              "type": "number",
+              "title": "D shaft across flat",
+              "default": 4.5,
+              "minimum": 0.1,
+              "maximum": 25,
+              "unit": "mm",
+              "description": "Distance from the flat to the opposite round side of the measured shaft. Bore allowance is added diametrally.",
+              "x-solidcraft-visible-when": {
+                "field": "shaft_profile",
+                "eq": "d-flat"
+              }
+            },
+            "width": {
+              "type": "number",
+              "title": "Wheel thickness",
+              "default": 8,
+              "minimum": 1,
+              "maximum": 40,
+              "unit": "mm",
+              "description": "Axial thickness of the wheel, excluding optional hub."
+            },
+            "clear": {
+              "type": "number",
+              "title": "Radial clearance",
+              "default": 0.15,
+              "minimum": 0,
+              "maximum": 2,
+              "unit": "mm",
+              "description": "Extra radius on each side of the bead."
+            },
+            "hub_h": {
+              "type": "number",
+              "title": "Hub extension (zero disables)",
+              "default": 0,
+              "minimum": 0,
+              "maximum": 40,
+              "unit": "mm",
+              "description": "Axial extension of optional hub; zero disables.",
+              "x-solidcraft-section": "04 · Hub and fastening"
+            },
+            "hub_d": {
+              "type": "number",
+              "title": "Hub diameter",
+              "default": 12,
+              "minimum": 1,
+              "maximum": 100,
+              "unit": "mm",
+              "description": "Outer diameter of optional hub."
+            },
+            "screw": {
+              "type": "boolean",
+              "title": "Radial set-screw pilot",
+              "default": false,
+              "description": "Drill a radial unthreaded pilot in the hub. A sufficiently tall hub is required."
+            },
+            "screw_d": {
+              "type": "number",
+              "title": "Pilot hole diameter",
+              "default": 2.5,
+              "minimum": 0.5,
+              "maximum": 8,
+              "unit": "mm",
+              "description": "Unthreaded hole diameter; choose for your intended tap or insert.",
+              "x-solidcraft-visible-when": {
+                "field": "screw",
+                "eq": true
+              }
+            },
+            "advanced": {
+              "type": "boolean",
+              "title": "Show advanced settings",
+              "default": true,
+              "description": "Show optional bore fit, guide reserve, hub and motor calculations.",
+              "x-solidcraft-section": "05 · Advanced settings",
+              "x-solidcraft-enabled-when": {
+                "any": []
+              }
+            },
+            "shaft_fit": {
+              "type": "number",
+              "title": "Extra diametral bore clearance",
+              "default": 0,
+              "minimum": 0,
+              "maximum": 2,
+              "unit": "mm",
+              "description": "Extra diameter added once to the measured shaft diameter."
+            },
+            "guide": {
+              "type": "number",
+              "title": "Guide envelope reserve (calculation)",
+              "default": 0.5,
+              "minimum": 0,
+              "maximum": 5,
+              "unit": "mm",
+              "description": "Additional radial space around the chain; no guide body is generated."
+            },
+            "steps": {
+              "type": "integer",
+              "title": "Motor steps per revolution",
+              "default": 200,
+              "minimum": 1,
+              "maximum": 2000,
+              "description": "Full motor steps per revolution."
+            },
+            "micro": {
+              "type": "integer",
+              "title": "Microsteps per step",
+              "default": 16,
+              "minimum": 1,
+              "maximum": 256,
+              "description": "Power of two from 1 to 256."
+            },
+            "travel": {
+              "type": "number",
+              "title": "Desired chain travel",
+              "default": 1000,
+              "minimum": 0,
+              "maximum": 50000,
+              "unit": "mm",
+              "description": "Desired linear chain travel, for pulse calculation only."
+            },
+            "body_name": {
+              "type": "string",
+              "title": "Existing wheel name (do not change)",
+              "default": "BallChainWheel",
+              "description": "The saved wheel name. Changing it is not supported in this form.",
+              "x-solidcraft-enabled-when": {
+                "any": []
+              }
+            }
+          }
+        },
+        "dialog_hook": true,
+        "host_ui": false
+      },
+      {
+        "name": "last-settings",
+        "effect": "read",
+        "slots": [
+          {
+            "kind": "ribbon",
+            "name": "Model",
+            "label": "Last Settings"
+          }
+        ],
+        "input_schema": {
+          "type": "object",
+          "title": "Last Settings",
+          "x-solidcraft-dialog": false,
+          "x-solidcraft-icon": "icons/edit.svg",
+          "properties": {}
+        }
       },
       {
         "name": "help",
@@ -643,6 +1189,10 @@
                 {
                   "const": "start",
                   "title": "Getting started"
+                },
+                {
+                  "const": "editing",
+                  "title": "Edit and regenerate a wheel"
                 },
                 {
                   "const": "measure",
@@ -715,14 +1265,23 @@
       "sketch.rectangle.two_point",
       "sketch.finish",
       "solid.revolve",
-      "timeline.group"
+      "timeline.group",
+      "solid.pattern.circular",
+      "parameters.change",
+      "storage.get",
+      "storage.patch",
+      "sketch.point",
+      "sketch.arc.three_point",
+      "sketch.line",
+      "solid.extrude"
     ],
     "limits": {
       "fuel": 1000000000,
       "memory_mib": 64,
       "deadline_ms": 30000,
       "host_calls": 256
-    }
+    },
+    "data_format": 1
   },
   "min_host_version": "0.64.0"
 }

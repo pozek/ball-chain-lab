@@ -1,14 +1,25 @@
-# Ball Chain Lab 0.2.2 — SolidCraft 0.64.0
+# Ball Chain Lab 0.3.0 — SolidCraft 0.64.0
+
+Development release. Requires compilation and SolidCraft host validation before installation.
 
 ## Build and install
-Run `source "$HOME/.cargo/env" && bash build.sh`. Install `dist/ball-chain-lab-0.2.2.zip` in SolidCraft Preferences > Plugins. Open `dist/User-Guide.html` in a browser for the full-size illustrations and zoom. Native Help provides short explanations; it is not an HTML viewer.
+Run `source "$HOME/.cargo/env" && bash build.sh`. Install `dist/ball-chain-lab-0.3.0.zip` only after host tests pass. Open `dist/User-Guide.html` in a browser for full-size zoomable diagrams. All plugin text and documentation are in English.
 
-## Changes
-- Group all newly generated wheel features into a single named timeline folder using `timeline.group`. Expand the folder to edit its features. Existing geometry and existing folders are not changed. The actual geometry algorithm is unchanged.
-- Remove newline characters from dynamic hints (the documented hint contract is printable text). Help also returns the selected explanation in the command result.
-- Keep unique names for the wheel and all its features, including the blank.
+## Workflow
+- **Create Wheel:** sizing, live recommendations, candidate selection, mechanical options and native preview.
+- **Edit Wheel:** select one wheel created with 0.3.0, reopen its saved configuration, then Update Wheel. Native dimension parameters and a circular feature pattern are rebuilt in place. The command checks owned feature identities, body existence and downstream failures. The host transaction is intended to provide atomic undo/redo.
+- **Last Settings:** reopen the last configuration from the application's per-plugin settings. Not part of document undo history.
+- **Ball Chain Help:** concise native reference; full illustrated offline guide remains external.
+
+## CAD changes
+A single seed pocket and circular pattern replace individual pocket cuts. Namespaced native parameters drive the blank, bore, pocket position and count, groove, hub, and optional D-flat and unthreaded radial pilot. Generation checks timeline folder membership before reporting success. Collapse expanded folders manually.
+
+## Current limitations
+- Previous versions' wheels lack metadata. Recreate them to use Edit Wheel; originals remain unchanged.
+- Change bore profile, enable/disable hub or enable/disable pilot by creating a new wheel; topology-changing edits are deliberately blocked. Prefer Edit Wheel to manual parameter/feature changes to avoid stale saved inputs. Renaming or deleting the recorded body/features can prevent editing.
+- Oval beads are calculation-only; no modeled threads or fastener. The guide envelope is a clearance estimate, not a modeled housing.
+- Native forms remain the UI; there is no custom wide docked panel or interactive table. Native Help's null result rendering is host-dependent. Full-size images use the external guide.
+- Geometry checks are not a mechanical strength, torque or chain retention certification. Test the actual printed part and keep blind cords away from children.
 
 ## Validation
-Source-level changes only; compile and run the existing host tests on SolidCraft 0.64.0. Test the new folder on an empty design and on a design with unrelated features. Check that the folder contains the blank, bore, all pocket cuts, groove sketch and revolve, plus the hub when enabled. Collapse the folder manually if the host opens it expanded. Test Help with each topic, and test diameter changes. No circular-pattern optimization is included yet. No permissions for opening local files or external network access are added.
-
-Oval beads are sizing-only. Geometric checks are not strength or safety validation. Test actual printed parts and keep blind cords inaccessible to children.
+Run all included host test fixtures, then follow TEST-PLAN.md. Source checks are not proof of compilation, successful native expressions, pattern regeneration or GUI behavior.
