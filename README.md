@@ -1,38 +1,70 @@
-# Ball Chain Lab 0.4.0 — SolidCraft 0.65.0
+<p align="center"><img src="ball-chain-lab/icons/sprocket.svg" width="88" alt="Ball Chain Lab icon"></p>
 
-Development release. Source package; compile and run host fixtures before installing. The native forms, documentation and messages are in English.
+# Ball Chain Lab
 
-## Build and installation
+**Parametric ball-chain sprocket generator for SolidCraft CAD.**
 
-Run `source "$HOME/.cargo/env" && bash build.sh` with SolidCraft CLI 0.65.0. The build downloads the previously validated, pinned craft:plugin@0.2.0 WIT contract from v0.64.0, compiles Rust to WASM, validates the component, runs plugin check and all 40 host test cases, then creates `dist/ball-chain-lab-0.4.0.zip`. Open `dist/User-Guide.html` in a browser for the full-size zoomable diagrams. Keep your previous plugin archive and a copy of each design.
+![Development version](https://img.shields.io/badge/development-v0.4.0-blue) ![SolidCraft](https://img.shields.io/badge/SolidCraft-0.65.0%2B-415a77) ![Rust](https://img.shields.io/badge/Rust-WASM-b7410e) ![Validated fixtures](https://img.shields.io/badge/v0.3.5-31%2F31%20passed-2e8658)
 
-## Workflow
+Design a sprocket around the chain you actually have and the space available. Ball Chain Lab translates bead size, pitch, clearance and mechanical fit into native, editable CAD geometry. It is an independent plugin, not an official SolidCraft product.
 
-- **Create Wheel:** select chain, available space, mechanical fit, optional hub and radial pilot; inspect preview and generate the native parametric wheel. The default 4.5 x 6 mm chain is spherical.
-- **Edit Wheel:** select a wheel created in 0.3.0 or later and reopen its stored configuration. Existing wheel is the default. Change dimensions and compatible structural options in one Apply. Create separate variant generates a new body without deleting the original.
-- **Last Settings:** reopen last-used inputs. This application preference is not part of document undo/redo.
-- **Ball Chain Help:** concise native topics; the illustrated offline HTML guide remains external.
+<p align="center"><img src="ball-chain-lab/images/help-diameters.png" width="390" alt="Pitch, wheel and guide-envelope diameters"><img src="ball-chain-lab/images/help-hub.png" width="390" alt="Hub and shaft geometry"></p>
 
-## Combined in-place edits (new in 0.4.0)
+## Features
 
-- Change hub extension, Round/D-flat bore and radial pilot in the same form. A pilot still requires a sufficiently tall hub and valid wall thickness.
-- The update temporarily suppresses an active pilot and bore correction when structural options change. It sets native parameters once, then creates or reactivates the hub, bore correction and pilot in dependency order. A disabled feature is retained for reuse. The native blank and original bore features are not replaced or deleted.
-- A new hub is an annular revolve Join, inserted before any recorded bore correction or pilot. For a wheel originally created with a D-flat bore, an additional native segment Join extends the flat material through the hub. A round override, when requested, cuts after that segment. Original cylindrical hubs and the existing 0.3.x correction features are recognized. An active pilot is always cut after the hub and bore correction.
-- The selected wheel must have a contiguous recorded history with the marker at the end. Structural changes may precede later complete, independently recorded Ball Chain Lab wheel groups. The plugin checks feature IDs and folder membership, preserves the order/state of unrelated features, and compares each later wheel's closed-solid volume and bounding box before and after the edit. Unknown downstream features, missing or interleaved histories and incompatible option ordering are refused. This is not a general-purpose dependency migration for arbitrary CAD designs.
-- Structural updates check the selected body is closed and its axial height matches width + extension. Body name set and original feature IDs must remain unchanged. The native plugin edit transaction is relied on for undo/redo and rollback; test these in the GUI. A body name check is not a persistent native body-ID audit.
-- Existing saved wheel metadata format remains 1. No migration or destructive replacement is performed. Compatibility with earlier wheels is intended; test with copies. Wheels from before 0.3.0 lack metadata and must be recreated to use Edit Wheel. Manual feature renaming, deletion or incompatible reordering can prevent editing.
+- Standard chain presets and custom bead dimensions; live diameter and pocket-count recommendations.
+- Spherical pockets, connecting cord groove, circular feature pattern and native timeline grouping.
+- Configurable wheel width, round or D-flat bore, optional hub and radial set-screw pilot (unthreaded).
+- Saved per-wheel configuration, native dimension parameters, in-place editing and separate design variants.
+- Motor step and chain travel estimates, dimensional checks and an illustrated offline guide.
+- **New in v0.4.0 (pending validation):** combined hub, bore and pilot changes; protected edits of earlier independent Ball Chain Lab wheels.
 
-## Regression cases
+## Quick start
 
-The original 31 fixtures are retained. Nine new cases cover simultaneous addition and removal from both original bore profiles, insertion before a stored bore correction, earlier-wheel insertion, the native D-shaped appended hub, and refusal of unmanaged downstream history. The combined tests compare edited closed-solid volume and bounds to a freshly generated reference, check original feature IDs and saved inputs, and exercise roundtrip reuse. Two bodies are intentionally created in these fixtures (the selected wheel and its independent reference); the edit must not add another. Source checks are not proof that the host passes these tests.
+1. Install SolidCraft and the **compiled** plugin archive from the corresponding GitHub Release when available. Do not install GitHub's automatic source ZIP.
+2. Open **Create Wheel**, choose a chain and target diameter or available space, then configure the mechanical fit.
+3. Review the recommended wheel and preview. Apply to generate native CAD geometry.
+4. Select a generated wheel and open **Edit Wheel** to change its saved configuration, or choose **Create separate variant** to preserve the original.
 
-## Known limitations
+For drawings, open `ball-chain-lab/User-Guide.html` locally in a browser. The in-app Help command is a concise text reference.
 
-- Oval beads remain sizing-only. No modeled thread, fastener or guide housing. The guide envelope is a clearance estimate.
-- Native forms remain the interface. Full-size help diagrams open in the offline HTML guide. No custom wide docked panel.
-- Previously reported display tessellation warnings are not fixed here. Closed-solid and measurement checks do not certify STL export quality, mechanical strength, torque or chain retention. Inspect mesh export and test with the real chain. Keep blind cords away from children.
-- Unknown downstream CAD features remain protected; choose Create separate variant or work on a copy. No arbitrary geometry replacement.
+## Compatibility and status
 
-## Validation
+| Version | Minimum SolidCraft | Validation |
+| --- | --- | --- |
+| v0.3.3–v0.3.5 | 0.65.0 | 22, 26 and 31 host fixtures passed respectively on the developer's Mac; manual checks reported OK |
+| v0.4.0 | 0.65.0 | Development snapshot; 40 fixtures included, host run pending |
 
-Run all 40 fixtures on CLI 0.65.0, then follow TEST-PLAN.md. Author-side checks are static only; Rust/WASM compilation, host geometry, legacy-file migration, rollback, undo/redo, persistence and mesh export require validation in SolidCraft.
+Earlier v0.3.0–v0.3.2 manifests require 0.64.0. Later hosts are not automatically certified. Wheels created before v0.3.0 do not contain editable metadata and must be recreated to use Edit Wheel.
+
+## Build from source
+
+Prerequisites: SolidCraft CLI 0.65.0 (for v0.4.0), Rust via rustup, `wasm-tools`, `curl` and `zip`.
+
+```sh
+cargo install --locked wasm-tools
+rustup target add wasm32-unknown-unknown
+```
+
+From the repository root, confirm `solidcraft-cli --version`, then run:
+
+```sh
+bash build.sh
+```
+
+The script fetches the pinned SolidCraft v0.64.0 `craft:plugin@0.2.0` WIT contract, builds and validates the WASM component and, when SolidCraft CLI is installed, runs the host fixtures. The output is `dist/ball-chain-lab-0.4.0.zip` plus the standalone guide. **A build without the CLI is not a validated release.** Require 40 passed / 0 failed / 0 skipped for v0.4.0, followed by the GUI acceptance plan.
+
+## Documentation
+
+- [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md)
+- [Acceptance tests](TEST-PLAN.md) · [Implementation notes](docs/IMPLEMENTATION-v0.4.0.md)
+- [Illustrated guide source](ball-chain-lab/User-Guide.html) · [Example input](example-4.5x6-N16.json)
+- [Release process](docs/RELEASING.md) · [Historical import and validation](docs/HISTORY.md)
+
+## Limitations
+
+Oval beads are currently sizing-only. Threads, fasteners and guide housings are not modeled. Unknown downstream CAD features, missing or interleaved feature history and incompatible structural edits are deliberately rejected. Use a copy for experiments. Display tessellation warnings and STL mesh quality still require verification. A successful CAD operation does not certify chain retention, strength or printability. Test the real chain and keep blind cords away from children.
+
+## License
+
+A distribution license has not yet been selected. Do not assume open-source redistribution rights. Review license and third-party asset provenance before making this repository public.
