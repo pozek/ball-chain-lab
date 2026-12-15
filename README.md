@@ -67,4 +67,4 @@ Oval beads are currently sizing-only. Threads, fasteners and guide housings are 
 
 ## License
 
-A distribution license has not yet been selected. Do not assume open-source redistribution rights. Review license and third-party asset provenance before making this repository public.
+The original Ball Chain Lab code and documentation are available under the [MIT License](LICENSE), copyright (c) 2026 Marius Rus. Third-party materials retain their respective licenses; see [Third-party notices](THIRD-PARTY-NOTICES.md). The repository remains private pending the dependency and historical asset review and release packaging checks.
