@@ -35,4 +35,4 @@ The original 31 fixtures are retained. Nine new cases cover simultaneous additio
 
 ## Validation
 
-Run all 40 fixtures on CLI 0.65.0, then follow TEST-PLAN.md. Author-side checks are static only; Rust/WASM compilation, host geometry, legacy-file migration, rollback, undo/redo, persistence and mesh export require validation in SolidCraft.
+On 2026-12-15, a developer-reported macOS build from main completed Rust/WASM compilation and plugin validation with SolidCraft CLI 0.65.0: 40 passed, 0 failed, 0 skipped. The release archive was generated. Follow TEST-PLAN.md for remaining GUI acceptance, including legacy files, rollback, undo/redo, persistence and mesh export. This is a local host result, not a CI run.

@@ -6,7 +6,7 @@ Historical entries were reconstructed from distributed source archives. Validati
 
 Apply hub, bore and pilot changes together; edit earlier independently managed wheels; reject unmanaged downstream history.
 
-**Validation:** 40 fixtures included; not yet run.
+**Validation:** 40 passed, 0 failed, 0 skipped with SolidCraft CLI 0.65.0 on macOS (developer-reported run, 2026-12-15). GUI acceptance and STL checks pending.
 
 ## [0.3.5] — Enable reversible bore conversion
 

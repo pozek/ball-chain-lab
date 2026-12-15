@@ -4,7 +4,7 @@
 
 **Parametric ball-chain sprocket generator for SolidCraft CAD.**
 
-![Development version](https://img.shields.io/badge/development-v0.4.0-blue) ![SolidCraft](https://img.shields.io/badge/SolidCraft-0.65.0%2B-415a77) ![Rust](https://img.shields.io/badge/Rust-WASM-b7410e) ![Validated fixtures](https://img.shields.io/badge/v0.3.5-31%2F31%20passed-2e8658)
+![Development version](https://img.shields.io/badge/development-v0.4.0-blue) ![SolidCraft](https://img.shields.io/badge/SolidCraft-0.65.0%2B-415a77) ![Rust](https://img.shields.io/badge/Rust-WASM-b7410e) ![Host fixtures](https://img.shields.io/badge/v0.4.0-40%2F40%20passed-2e8658)
 
 Design a sprocket around the chain you actually have and the space available. Ball Chain Lab translates bead size, pitch, clearance and mechanical fit into native, editable CAD geometry. It is an independent plugin, not an official SolidCraft product.
 
@@ -17,7 +17,7 @@ Design a sprocket around the chain you actually have and the space available. Ba
 - Configurable wheel width, round or D-flat bore, optional hub and radial set-screw pilot (unthreaded).
 - Saved per-wheel configuration, native dimension parameters, in-place editing and separate design variants.
 - Motor step and chain travel estimates, dimensional checks and an illustrated offline guide.
-- **New in v0.4.0 (pending validation):** combined hub, bore and pilot changes; protected edits of earlier independent Ball Chain Lab wheels.
+- **New in v0.4.0 (host tests passed; GUI acceptance pending):** combined hub, bore and pilot changes; protected edits of earlier independent Ball Chain Lab wheels.
 
 ## Quick start
 
@@ -33,7 +33,7 @@ For drawings, open `ball-chain-lab/User-Guide.html` locally in a browser. The in
 | Version | Minimum SolidCraft | Validation |
 | --- | --- | --- |
 | v0.3.3–v0.3.5 | 0.65.0 | 22, 26 and 31 host fixtures passed respectively on the developer's Mac; manual checks reported OK |
-| v0.4.0 | 0.65.0 | Development snapshot; 40 fixtures included, host run pending |
+| v0.4.0 | 0.65.0 | 40/40 host fixtures passed on the developer's Mac with CLI 0.65.0; GUI acceptance pending |
 
 Earlier v0.3.0–v0.3.2 manifests require 0.64.0. Later hosts are not automatically certified. Wheels created before v0.3.0 do not contain editable metadata and must be recreated to use Edit Wheel.
 
