@@ -1,7 +1,7 @@
 {
   "id": "ball-chain-lab",
   "name": "Ball Chain Lab",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "Parametric ball-chain sprockets with saved wheel settings, circular feature patterns and editable mechanical fit.",
   "capabilities": [
     "commands@0.2",
@@ -749,7 +749,7 @@
                   "title": "Create separate variant"
                 }
               ],
-              "description": "Update dimensions in place, including a round-bore hub without a radial pilot on the last wheel group. Use Create separate variant for other structural changes.",
+              "description": "Update dimensions in place. Hub and pilot toggles are supported in separate edits on the last wheel group. Bore profile changes require Create separate variant.",
               "x-solidcraft-section": "00 · Edit mode"
             },
             "body_name": {
@@ -1251,6 +1251,28 @@
               "type": "boolean",
               "default": false,
               "title": "Start with a hub"
+            }
+          }
+        }
+      },
+      {
+        "name": "regression-pilot",
+        "effect": "edit",
+        "host_ui": false,
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "start_with_pilot": {
+              "type": "boolean",
+              "default": false
+            },
+            "d_flat": {
+              "type": "boolean",
+              "default": false
+            },
+            "add_hub_first": {
+              "type": "boolean",
+              "default": false
             }
           }
         }

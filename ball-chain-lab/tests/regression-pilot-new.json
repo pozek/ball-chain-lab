@@ -1,0 +1,18 @@
+{
+  "entry": "regression-pilot",
+  "params": {
+    "start_with_pilot": false,
+    "d_flat": false
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "passed": true,
+        "d_flat": false
+      }
+    },
+    "model": {
+      "body_count": 1
+    }
+  }
+}
