@@ -1,7 +1,7 @@
 {
   "id": "ball-chain-lab",
   "name": "Ball Chain Lab",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Select a bead chain and available diameter; receive live sizing recommendations and generate a spherical-pocket sprocket.",
   "capabilities": [
     "commands@0.2",
@@ -714,7 +714,8 @@
       "sketch.create",
       "sketch.rectangle.two_point",
       "sketch.finish",
-      "solid.revolve"
+      "solid.revolve",
+      "timeline.group"
     ],
     "limits": {
       "fuel": 1000000000,

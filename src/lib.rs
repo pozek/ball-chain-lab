@@ -116,13 +116,21 @@ fn generate(s:&Spec)->Result<String,PluginError>{
     if !history.is_object(){return Err(invalid("body_name","Could not inspect existing CAD feature names."));}
     let allocated=available_name(&history,&s.name).ok_or_else(||invalid("body_name","No unused wheel name found. Choose another name."))?;
     let name=&allocated; let z=s.w/2.0;
-    call("solid.cylinder",json!({"radius":s.r,"height":s.w,"base":[0,0,0],"operation":"new","body_name":name}))?;
-    if s.hub_h>0.0{call("solid.cylinder",json!({"diameter":s.hub_d,"height":s.hub_h+0.1,"base":[0.0,0.0,s.w-0.1],"operation":"join","targets":[name],"name":format!("{}-Hub",name)}))?;}
+    let blank=format!("{}-Blank",name);
+    let mut features=vec![blank.clone()];
+    call("solid.cylinder",json!({"radius":s.r,"height":s.w,"base":[0,0,0],"operation":"new","body_name":name,"name":blank}))?;
+    if s.hub_h>0.0 {
+        let hub=format!("{}-Hub",name);
+        call("solid.cylinder",json!({"diameter":s.hub_d,"height":s.hub_h+0.1,"base":[0.0,0.0,s.w-0.1],"operation":"join","targets":[name],"name":hub}))?;
+        features.push(hub);
+    }
     call("solid.cylinder",json!({"diameter":s.shaft+s.fit,"height":s.w+s.hub_h+2.0,"base":[0,0,-1],"operation":"cut","targets":[name],"name":format!("{}-Shaft bore",name)}))?;
+    features.push(format!("{}-Shaft bore",name));
     for i in 0..s.n{
         if control::cancelled(){return Err(PluginError::Cancelled);}
         let angle=2.0*PI*i as f64/s.n as f64;
         call("solid.sphere",json!({"diameter":s.d+2.0*s.t,"center":[s.r*angle.cos(),s.r*angle.sin(),z],"operation":"cut","targets":[name],"name":format!("{}-Bead pocket {:02}",name,i+1)}))?;
+        features.push(format!("{}-Bead pocket {:02}",name,i+1));
         control::progress((i+1) as f32/(s.n+2) as f32,"Cutting bead seats");
     }
     // Annular channel with a rectangular section, radially open. Depth follows HTML sagitta rule.
@@ -131,12 +139,19 @@ fn generate(s:&Spec)->Result<String,PluginError>{
     call("sketch.rectangle.two_point",json!({"p0":[s.r-s.depth,z-s.groove/2.0],"p1":[s.r+1.0,z+s.groove/2.0]}))?;
     call("sketch.finish",json!({}))?;
     call("solid.revolve",json!({"sketch":sketch,"axis":"Z","angle":360,"operation":"cut","targets":[name],"name":format!("{}-Open cord groove",name)}))?;
+    features.push(sketch);
+    features.push(format!("{}-Open cord groove",name));
+    // Group only the explicit feature names created by this invocation.
+    call("timeline.group",json!({"name":format!("{} | {} pockets",name,s.n),"features":features}))?;
     control::progress(1.0,"Wheel generated"); Ok(allocated)
 }
 impl Guest for Plugin {
     fn execute(entry:String,params:String)->Result<String,PluginError>{
         let p:Value=serde_json::from_str(&params).map_err(|e|invalid("params",e))?;
-        if entry=="help" {return Ok(json!({"topic":p.get("topic").and_then(Value::as_str).unwrap_or("start"),"guide":"Quick reference: select a topic to read its explanation. For full-size, zoomable drawings open User-Guide.html from the distribution folder in your browser."}).to_string());}
+        if entry=="help" {
+            let topic=p.get("topic").and_then(Value::as_str).unwrap_or("start");
+            return Ok(json!({"topic":topic,"explanation":help_text(topic),"guide":"For full-size, zoomable drawings open User-Guide.html from the distribution folder in your browser."}).to_string());
+        }
         let mut s=calculate(&p)?;
         match entry.as_str(){"calculate"=>{},"generate"=>{let actual=generate(&s)?;s.report["body"]=json!(actual);},_=>return Err(invalid("entry","Unknown entry"))}
         Ok(s.report.to_string())
@@ -169,14 +184,14 @@ fn help_text(topic:&str)->&'static str { match topic {
 impl DialogGuest for Plugin {
     fn update_fields(entry:String,values:String)->Result<String,PluginError>{
         let v:Value=serde_json::from_str(&values).map_err(|e|invalid("params",e))?;
-        if entry=="help" {return Ok(json!({"topic":{"hint":format!("{}\nFull-size diagrams: open User-Guide.html from the release folder in your browser.",help_text(v["topic"].as_str().unwrap_or("start")))}}).to_string());}
+        if entry=="help" {return Ok(json!({"topic":{"hint":format!("{} Full-size diagrams: open User-Guide.html from the release folder in your browser.",help_text(v["topic"].as_str().unwrap_or("start")))}}).to_string());}
         if entry!="generate" {return Ok("{}".into());}
         let key=if v["mode"].as_str()==Some("n"){"n"}else{"target_pitch_diameter"};
         let mut patches=serde_json::Map::new();
         match calculate(&v) {
             Ok(s)=>{
                 let mut hint=summarize(&s,key!="n");
-                if key!="n" {if let Some(rows)=s.report["alternatives"].as_array(){let opts:Vec<String>=rows.iter().map(|x|format!("{} pockets / {:.2} mm{}",x["pockets"],x["diameter"].as_f64().unwrap_or(0.0),if x["meets_rule"]==true{""}else{" (outside rule)"})).collect();if !opts.is_empty()&&hint.len()+opts.join("; ").len()<980{hint.push_str("\n\nNearby options:\n");hint.push_str(&opts.join("\n"));}}}
+                if key!="n" {if let Some(rows)=s.report["alternatives"].as_array(){let opts:Vec<String>=rows.iter().map(|x|format!("{} pockets / {:.2} mm{}",x["pockets"],x["diameter"].as_f64().unwrap_or(0.0),if x["meets_rule"]==true{""}else{" (outside rule)"})).collect();if !opts.is_empty()&&hint.len()+opts.join("; ").len()<980{hint.push_str(" Nearby options: ");hint.push_str(&opts.join("; "));}}}
                 patches.insert(key.into(),json!({"hint":hint}));
                 if v["advanced"]==true {patches.insert("travel".into(),json!({"hint":format!("Nominal travel {:.4} mm per pulse; {:.0} pulses for this travel.",s.report["travel_per_microstep"].as_f64().unwrap_or(0.0),s.report["motor_microsteps_for_travel"].as_f64().unwrap_or(0.0))}));}
                 patches.insert("preset".into(),json!({"hint":format!("Bead {:.2} × {:.2} mm; pitch {:.2} mm; cord {:.2} mm.",s.report["ball_radial_diameter"].as_f64().unwrap_or(0.0),s.report["ball_tangential_length"].as_f64().unwrap_or(0.0),s.report["pitch"].as_f64().unwrap_or(0.0),s.report["cord_diameter"].as_f64().unwrap_or(0.0))}));
