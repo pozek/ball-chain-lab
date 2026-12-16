@@ -1,0 +1,24 @@
+{
+  "entry": "generate",
+  "params": {
+    "preset": "custom-textile",
+    "d": 4.5,
+    "p": 12.05,
+    "cord": 1.8,
+    "clear": 0.05,
+    "mode": "n",
+    "n": 12,
+    "width": 6.9,
+    "shaft": 5,
+    "shaft_fit": 0.2,
+    "shaft_profile": "d-flat",
+    "flat_span": 4.5,
+    "hub_d": 15,
+    "hub_h": 7
+  },
+  "expect": {
+    "model": {
+      "body_count": 1
+    }
+  }
+}

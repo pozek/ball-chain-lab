@@ -20,29 +20,34 @@ fn string<'a>(v:&'a Value,k:&str,default:&'a str)->Result<&'a str,PluginError>{
     if let Some(x)=v.get(k){x.as_str().ok_or_else(||invalid(k,"Expected text"))}else{Ok(default)}
 }
 fn radius(p:f64,n:u32)->f64 {p/(2.0*(PI/n as f64).sin())}
-// The wheel blank has radius Rp; the envelope includes the beads, clearance and guide reserve.
-fn diameter(p:f64,n:u32,d:f64,a:f64,t:f64,g:f64,basis:&str)->f64 {
-    2.0*radius(p,n)+if basis=="envelope" {d.max(a)+2.0*t+2.0*g} else {0.0}
+// Textile wheels use a calibrated blank radius, separate from nominal arc pitch.
+fn wheel_radius(p:f64,n:u32,d:f64,textile:bool)->f64 {if textile{textile_radius(n,p,d)}else{radius(p,n)}}
+fn pitch_radius(p:f64,n:u32,textile:bool)->f64 {if textile{n as f64*p/(2.0*PI)}else{radius(p,n)}}
+fn diameter(p:f64,n:u32,d:f64,a:f64,t:f64,g:f64,basis:&str,textile:bool)->f64 {
+    match basis {"wheel"=>2.0*wheel_radius(p,n,d,textile),"pitch"=>2.0*pitch_radius(p,n,textile),
+        _=>2.0*pitch_radius(p,n,textile)+d.max(a)+2.0*t+2.0*g}
 }
 fn fits(rule:&str,size:f64,target:f64)->bool {
     match rule {"below"=>size<=target+1e-9,"above"=>size>=target-1e-9,_=>true}
 }
-fn geometry_errors(n:u32,p:f64,d:f64,a:f64,c:f64,t:f64,w:f64,bore:f64,hub_d:f64,hub_h:f64)->Vec<String>{
-    let r=radius(p,n);let h=r*(1.0-(PI/n as f64).cos());let mut bad=Vec::new();
-    if p<=a || p-a-2.0*t<=0.0 {bad.push("Adjacent bead pockets overlap. Use a longer pitch or less clearance; increasing the wheel diameter alone will not solve this.".into());}
-    if r-d/2.0-t<=bore/2.0 {bad.push("The pockets intersect the bore. Increase the wheel diameter or use a smaller shaft.".into());}
+fn geometry_errors(n:u32,p:f64,d:f64,a:f64,c:f64,t:f64,w:f64,bore:f64,hub_d:f64,hub_h:f64,textile:bool)->Vec<String>{
+    let r=wheel_radius(p,n,d,textile);let pr=if textile{r+d/900.0}else{r};let h=r*(1.0-(PI/n as f64).cos());let mut bad=Vec::new();
+    if p<=a || 2.0*pr*(PI/n as f64).sin()<=a+2.0*t {bad.push("Adjacent bead pockets overlap. Use a longer pitch or less clearance; increasing the wheel diameter alone will not solve this.".into());}
+    if pr-d/2.0-t<=bore/2.0 {bad.push("The pockets intersect the bore. Increase the wheel diameter or use a smaller shaft.".into());}
     if c>=d.min(a){bad.push("The cord is not thinner than the bead. Check your chain measurements.".into());}
     if w<=d+2.0*t {bad.push("Wheel thickness must exceed the pocket diameter. Increase wheel thickness.".into());}
-    if r-h-c/2.0-t<=bore/2.0 || c+2.0*t>=w {bad.push("The cord groove would intersect the bore or split the wheel. Increase wheel size or thickness.".into());}
-    if hub_h>0.0 && (hub_d<=bore || hub_d/2.0>=r-d/2.0-t){bad.push("The hub must surround the bore and fit inside the pocket ring. Change hub diameter or wheel size.".into());}
+    if r-(if textile{c}else{h+c/2.0+t})<=bore/2.0 || (if textile{c}else{c+2.0*t})>=w {bad.push("The cord groove would intersect the bore or split the wheel. Increase wheel size or thickness.".into());}
+    if hub_h>0.0 && (hub_d<=bore || hub_d/2.0>=pr-d/2.0-t){bad.push("The hub must surround the bore and fit inside the pocket ring. Change hub diameter or wheel size.".into());}
     bad
 }
-struct Spec {d:f64,t:f64,w:f64,shaft:f64,fit:f64,n:u32,r:f64,hub_d:f64,hub_h:f64,name:String, profile:String, flat_span:f64, screw:bool, screw_d:f64, report:Value, bad:Vec<String>}
-fn calculate(v:&Value)->Result<Spec,PluginError>{
+struct Spec {textile:bool,d:f64,t:f64,w:f64,shaft:f64,fit:f64,n:u32,r:f64,hub_d:f64,hub_h:f64,name:String, profile:String, flat_span:f64, screw:bool, screw_d:f64, report:Value, bad:Vec<String>}
+fn calculate(v:&Value)->Result<Spec,PluginError>{calculate_model(v,None)}
+fn calculate_model(v:&Value,model:Option<bool>)->Result<Spec,PluginError>{
     let preset=string(v,"preset","4.5-6")?;
+    let textile=model.unwrap_or(preset=="4.5-12"||preset=="custom-textile");
     let (d,a,p,c)=match preset {
        "3.2-4"=>(3.2,3.2,4.0,1.0),"3.8-9"=>(3.8,3.8,9.0,1.2),"4.5-6"=>(4.5,4.5,6.0,1.8),"4.5-6.2"=>(4.5,4.5,6.2,1.8),"4.5-12"=>(4.5,4.5,12.0,1.8),"oval-6.2-4.5-12"=>(4.5,6.2,12.0,1.8),"oval-6.5-5.8-13.5"=>(5.8,6.5,13.5,2.0),
-       "custom"|"custom-oval"=>{let d=num(v,"d",4.5,0.5,15.0)?;let a=if preset=="custom-oval"{num(v,"a",4.5,0.5,20.0)?}else{d};(d,a,num(v,"p",6.0,0.6,40.0)?,num(v,"cord",1.8,0.1,8.0)?)}, _=>return Err(invalid("preset","Unknown preset"))};
+       "custom"|"custom-textile"|"custom-oval"=>{let d=num(v,"d",4.5,0.5,15.0)?;let a=if preset=="custom-oval"{num(v,"a",4.5,0.5,20.0)?}else{d};(d,a,num(v,"p",6.0,0.6,40.0)?,num(v,"cord",1.8,0.1,8.0)?)}, _=>return Err(invalid("preset","Unknown preset"))};
     let t=num(v,"clear",0.15,0.0,2.0)?;let g=num(v,"guide",0.5,0.0,5.0)?;let w=num(v,"width",8.0,1.0,40.0)?;let shaft=num(v,"shaft",5.0,1.0,25.0)?;let fit=num(v,"shaft_fit",0.0,0.0,2.0)?;
     let hub_d=num(v,"hub_d",12.0,1.0,100.0)?;let hub_h=num(v,"hub_h",0.0,0.0,40.0)?;
     let profile=string(v,"shaft_profile","round")?.to_string();
@@ -57,8 +62,8 @@ fn calculate(v:&Value)->Result<Spec,PluginError>{
     let target=num(v,"target_pitch_diameter",35.0,1.0,1000.0)?;
     let bore=shaft+fit;
     let mut candidates:Vec<(u32,f64,bool)>= (6..=80).map(|n| {
-        let size=diameter(p,n,d,a,t,g,basis);
-        let good=geometry_errors(n,p,d,a,c,t,w,bore,hub_d,hub_h).is_empty();
+        let size=diameter(p,n,d,a,t,g,basis,textile);
+        let good=geometry_errors(n,p,d,a,c,t,w,bore,hub_d,hub_h,textile).is_empty();
         (n,size,good)
     }).collect();
     candidates.sort_by(|x,y|(x.1-target).abs().total_cmp(&(y.1-target).abs()).then(x.0.cmp(&y.0)));
@@ -74,12 +79,12 @@ fn calculate(v:&Value)->Result<Spec,PluginError>{
     },_=>return Err(invalid("mode","Unknown sizing mode"))};
     let steps=int(v,"steps",200.0,1.0,2000.0)?;let micro=int(v,"micro",16.0,1.0,256.0)?;if !micro.is_power_of_two(){return Err(invalid("micro",format!("Entered {micro}: choose 1, 2, 4, 8, 16, 32, 64, 128 or 256 microsteps.")));}
     let travel=num(v,"travel",1000.0,0.0,50000.0)?;
-    let r=radius(p,n);let h=r*(1.0-(PI/n as f64).cos());let depth=h+c/2.0+t;let groove=c+2.0*t;
-    let advance=n as f64*p;let bridge=p-a-2.0*t;let wall=r-(d/2.0+t)-bore/2.0;
-    let mut bad=geometry_errors(n,p,d,a,c,t,w,bore,hub_d,hub_h);let mut warn=Vec::new();
+    let r=wheel_radius(p,n,d,textile);let pr=if textile{r+d/900.0}else{r};let rp=pitch_radius(p,n,textile);let h=rp*(1.0-(PI/n as f64).cos());let depth=if textile{c}else{h+c/2.0+t};let groove=if textile{c}else{c+2.0*t};
+    let advance=n as f64*p;let bridge=2.0*pr*(PI/n as f64).sin()-a-2.0*t;let wall=pr-(d/2.0+t)-bore/2.0;
+    let mut bad=geometry_errors(n,p,d,a,c,t,w,bore,hub_d,hub_h,textile);let mut warn=Vec::new();
     if profile=="d-flat" && (flat_span<=shaft/2.0 || flat_span>=shaft){bad.push(format!("D shaft across-flat distance {:.3} mm is invalid for a {:.3} mm shaft. Use a value strictly between {:.3} and {:.3} mm.",flat_span,shaft,shaft/2.0,shaft));}
     if screw && (hub_h<screw_d+2.0 || (hub_d-bore)/2.0<1.0 || screw_d>=shaft){bad.push(format!("Radial pilot Ø {screw_d:.2} mm: hub height {:.2} mm (minimum {:.2}), radial wall {:.2} mm (minimum 1.00); pilot must be smaller than shaft Ø {:.2} mm.",hub_h,screw_d+2.0,(hub_d-bore)/2.0,shaft));}
-    let size=diameter(p,n,d,a,t,g,basis);
+    let size=diameter(p,n,d,a,t,g,basis,textile);
     let min_size=candidates.iter().filter(|x|x.2).map(|x|x.1).reduce(f64::min);
     let max_size=candidates.iter().filter(|x|x.2).map(|x|x.1).reduce(f64::max);
     if mode=="d" && !possible {
@@ -88,15 +93,16 @@ fn calculate(v:&Value)->Result<Spec,PluginError>{
     }
     if bridge>0.0 && bridge<0.8 {warn.push("Thin estimated bridge: test the printed part for strength.");}
     if wall>0.0 && wall<2.0 {warn.push("Limited material around the shaft: consider a larger wheel.");}
+    if textile && !((d-4.5).abs()<1e-8&&(p-12.05).abs()<1e-8&&(c-1.8).abs()<1e-8&&(t-0.05).abs()<1e-8&&[8,10].contains(&n)) {warn.push("Textile geometry is calibrated from a measured reference chain; verify fit with your actual chain.");}
     if n<10 {warn.push("Low pocket count: chain movement may be uneven. Consider a larger wheel.");}
     if rule=="nearest" && mode=="d" && size>target+1e-9 {warn.push("Nearest option exceeds the target. Use Maximum diameter for a strict space limit.");}
     let oval=preset.starts_with("oval-")||preset=="custom-oval"||(a-d).abs()>1e-9;
     if oval {warn.push("Oval beads: sizing is approximate; 3D generation is not supported yet.");}
     let allowed:Vec<Value>=candidates.iter().filter(|x|x.2&&fits(rule,x.1,target)).take(8).map(|x|json!({"pockets":x.0,"diameter":x.1})).collect();
-    let alternatives:Vec<Value>=candidates.iter().filter(|x|x.2).take(5).map(|x|json!({"pockets":x.0,"diameter":x.1,"pitch_diameter":2.0*radius(p,x.0),"delta":x.1-target,"meets_rule":fits(rule,x.1,target)})).collect();
+    let alternatives:Vec<Value>=candidates.iter().filter(|x|x.2).take(5).map(|x|json!({"pockets":x.0,"diameter":x.1,"pitch_diameter":2.0*pitch_radius(p,x.0,textile),"delta":x.1-target,"meets_rule":fits(rule,x.1,target)})).collect();
     let name=string(v,"body_name","BallChainWheel")?.to_string();if name.trim().is_empty(){return Err(invalid("body_name","Name must not be empty"));}
-    let report=json!({"shaft_profile":profile,"flat_span":flat_span,"set_screw_pilot":screw,"screw_d":screw_d,"hub_extension":hub_h,"hub_diameter":hub_d,"preset":preset,"units":"mm","pockets":n,"ball_radial_diameter":d,"ball_tangential_length":a,"pitch":p,"cord_diameter":c,"radial_clearance":t,"wheel_width":w,"shaft_diameter":shaft,"shaft_diametral_allowance":fit,"pitch_radius":r,"pitch_diameter":2.0*r,"target_delta":size-target,"diameter_basis":basis,"requested_diameter":target,"selected_diameter":size,"wheel_outside_diameter":2.0*r,"minimum_feasible_diameter":min_size,"maximum_feasible_diameter":max_size,"alternatives":alternatives,"allowed_options":allowed,"oval":oval,"can_generate":bad.is_empty()&&!oval,"verdict":if !bad.is_empty(){"Not feasible"}else if oval{"Sizing only"}else if !warn.is_empty(){"Feasible with cautions"}else{"Geometrically feasible"},"target_possible":possible,"angle_degrees":360.0/n as f64,"chain_advance_per_revolution":advance,"pocket_radial_diameter":d+2.0*t,"pocket_tangential_diameter":a+2.0*t,"guide_envelope_diameter":2.0*r+d.max(a)+2.0*t+2.0*g,"ball_envelope_diameter":2.0*r+d.max(a),"pocket_bridge_estimate":bridge,"chord_sagitta":h,"cord_groove_min_width":groove,"cord_groove_min_depth_below_pitch_radius":depth,"estimated_wall_to_shaft":wall,"travel_per_full_step":advance/steps as f64,"travel_per_microstep":advance/(steps*micro) as f64,"motor_microsteps_for_travel":(travel/advance*(steps*micro) as f64).round(),"motor_revolutions_for_travel":travel/advance,"warnings":warn,"errors":bad,"cad_validated":false});
-    Ok(Spec{d,t,w,shaft,fit,n,r,hub_d,hub_h,name,profile,flat_span,screw,screw_d,report,bad})
+    let report=json!({"shaft_profile":profile,"flat_span":flat_span,"set_screw_pilot":screw,"screw_d":screw_d,"hub_extension":hub_h,"hub_diameter":hub_d,"preset":preset,"units":"mm","pockets":n,"ball_radial_diameter":d,"ball_tangential_length":a,"pitch":p,"cord_diameter":c,"radial_clearance":t,"wheel_width":w,"shaft_diameter":shaft,"shaft_diametral_allowance":fit,"geometry_model":if textile{"textile"}else{"chord"},"pitch_radius":rp,"pitch_diameter":2.0*rp,"pocket_center_diameter":2.0*pr,"target_delta":size-target,"diameter_basis":basis,"requested_diameter":target,"selected_diameter":size,"wheel_outside_diameter":2.0*r,"minimum_feasible_diameter":min_size,"maximum_feasible_diameter":max_size,"alternatives":alternatives,"allowed_options":allowed,"oval":oval,"can_generate":bad.is_empty()&&!oval,"verdict":if !bad.is_empty(){"Not feasible"}else if oval{"Sizing only"}else if !warn.is_empty(){"Feasible with cautions"}else{"Geometrically feasible"},"target_possible":possible,"angle_degrees":360.0/n as f64,"chain_advance_per_revolution":advance,"pocket_radial_diameter":d+2.0*t,"pocket_tangential_diameter":a+2.0*t,"guide_envelope_diameter":2.0*rp+d.max(a)+2.0*t+2.0*g,"ball_envelope_diameter":2.0*rp+d.max(a),"pocket_bridge_estimate":bridge,"chord_sagitta":h,"cord_groove_min_width":groove,"cord_groove_min_depth_below_pitch_radius":depth,"estimated_wall_to_shaft":wall,"travel_per_full_step":advance/steps as f64,"travel_per_microstep":advance/(steps*micro) as f64,"motor_microsteps_for_travel":(travel/advance*(steps*micro) as f64).round(),"motor_revolutions_for_travel":travel/advance,"warnings":warn,"errors":bad,"cad_validated":false});
+    Ok(Spec{textile,d,t,w,shaft,fit,n,r,hub_d,hub_h,name,profile,flat_span,screw,screw_d,report,bad})
 }
 fn reply(id:&str,args:Value)->Result<Value,PluginError>{
     let raw=commands::run(id,&args.to_string())?;let result:Value=serde_json::from_str(&raw).map_err(|e|invalid("host_reply",e))?;
@@ -424,11 +430,23 @@ fn primary(s:&Spec)->Vec<(&'static str,String,&'static str)>{vec![
     ("width",mm(s.w),"mm"),("shaft",mm(s.shaft),"mm"),("fit",mm(s.fit),"mm"),
     ("hub_d",mm(s.hub_d),"mm"),("hub_h",mm(s.hub_h),"mm"),("flat_span",mm(effective_flat(s)),"mm"),("screw_d",mm(s.screw_d),"mm")
 ]}
-fn create_params(s:&Spec,prefix:&str)->Result<(),PluginError>{
+// Empirical family for the measured 4.5 / 12.05 / 1.8 textile chain only.
+// Hold the radial correction to the arc-pitch model constant, calibrated at N=8.
+// Other counts are hypotheses pending physical testing.
+// Empirical offset scaled with bead diameter; not a universal pitch law.
+// At the measured reference dimensions this is identical to v0.5.1.
+fn textile_radius(n:u32,p:f64,d:f64)->f64 {
+    n as f64*p/(2.0*PI) + (14.515-8.0*12.05/(2.0*PI))*d/4.5
+}
+fn create_params(s:&Spec,prefix:&str,reference:bool)->Result<(),PluginError>{
     for (key,value,unit) in primary(s){call("parameters.change",json!({"name":param_name(prefix,key),"expression":value,"unit":unit,"comment":format!("Ball Chain Lab / {} / {}",s.name,key)}))?;}
     let p=|k:&str|param_name(prefix,k);
     let defs=[("radius",format!("{} / (2 * sin(180 deg / {}))",p("pitch"),p("count"))),("bore",format!("{} + {}",p("shaft"),p("fit"))),("pocket",format!("{} + 2 * {}",p("bead"),p("clear"))),("groove",format!("{} + 2 * {}",p("cord"),p("clear"))),("depth",format!("{} * (1 - cos(180 deg / {})) + {} / 2 + {}",p("radius"),p("count"),p("cord"),p("clear")))];
-    for (key,value) in defs {call("parameters.change",json!({"name":p(key),"expression":value,"unit":"mm","comment":format!("Ball Chain Lab derived / {}",key)}))?;}
+    for (key,value) in defs {
+        let value=if reference {match key {"radius"=>format!("{} * {} / 6.283185307179586 - {} * 0.183897003124158",p("count"),p("pitch"),p("bead")),"groove"=>p("cord"),"depth"=>p("cord"),_=>value}} else {value};
+        call("parameters.change",json!({"name":p(key),"expression":value,"unit":"mm","comment":format!("Ball Chain Lab derived / {}",key)}))?;
+    }
+    if reference {call("parameters.change",json!({"name":p("textile_pocket_radius"),"expression":format!("{} + {} / 900",p("radius"),p("bead")),"unit":"mm","comment":"Textile pocket center radius"}))?;}
     if s.profile=="d-flat" {
         call("parameters.change",json!({"name":p("flat_x"),"expression":format!("{} + {} - {} / 2",p("flat_span"),p("fit"),p("bore")),"unit":"mm"}))?;
         call("parameters.change",json!({"name":p("flat_y"),"expression":format!("sqrt(({} / 2)^2 - {}^2)",p("bore"),p("flat_x")),"unit":"mm"}))?;
@@ -456,10 +474,11 @@ fn cut_pilot(name:&str,prefix:&str)->Result<(),PluginError>{
     call("solid.cylinder",json!({"diameter":p("screw_d"),"height":format!("{} / 2 + 1 mm",p("hub_d")),"base":[format!("{} / 2 + 1 mm",p("hub_d")),0,format!("{} + {} / 2",p("width"),p("hub_h"))],"axis":[-1,0,0],"operation":"cut","targets":[name],"name":format!("{name}-Set screw pilot")}))
 }
 fn generate(s:&Spec,v:&Value)->Result<(String,usize),PluginError>{
+    let reference=s.textile;
     check_spec(s)?;
     let history=inspect()?;let before_ids=feature_ids(&history)?;
     let name=available_name(&history,&s.name).ok_or_else(||invalid("body_name","No unused wheel name found. Choose another name."))?;
-    let prefix=unique_prefix(&history,&name);create_params(s,&prefix)?;let p=|k:&str|param_name(&prefix,k);
+    let prefix=unique_prefix(&history,&name);create_params(s,&prefix,reference)?;let p=|k:&str|param_name(&prefix,k);
     let z=format!("{} / 2",p("width"));let length=format!("{} + {} + 2 mm",p("width"),if s.hub_h>0.0{p("hub_h")}else{"0 mm".into()});
     control::progress(0.1,"Creating parametric wheel blank");
     call("solid.cylinder",json!({"radius":p("radius"),"height":p("width"),"base":[0,0,0],"operation":"new","body_name":name,"name":format!("{name}-Blank")}))?;
@@ -481,7 +500,7 @@ fn generate(s:&Spec,v:&Value)->Result<(String,usize),PluginError>{
     }
     if control::cancelled(){return Err(PluginError::Cancelled);}
     let seed=format!("{name}-Bead pocket");
-    call("solid.sphere",json!({"diameter":p("pocket"),"center":[p("radius"),0,z],"operation":"cut","targets":[name],"name":seed}))?;
+    call("solid.sphere",json!({"diameter":p("pocket"),"center":[p(if reference {"textile_pocket_radius"}else{"radius"}),0,z],"operation":"cut","targets":[name],"name":seed}))?;
     control::progress(0.45,"Patterning bead pockets");
     call("solid.pattern.circular",json!({"features":[seed],"axis":"Z","count":p("count"),"angle":"360 deg"}))?;
     let sketch=format!("{name}-Cord-groove");
@@ -497,13 +516,16 @@ fn generate(s:&Spec,v:&Value)->Result<(String,usize),PluginError>{
     call("timeline.group",json!({"name":folder_name,"features":owned}))?;
     let grouped=inspect()?;
     let folder=grouped["timeline_folders"].as_array().and_then(|a|a.iter().find(|f|f["name"].as_str()==Some(folder_name.as_str())&&f["features"].as_array().is_some_and(|ids|owned.iter().all(|id|ids.contains(id))))).ok_or_else(||invalid("timeline","The host did not confirm the wheel feature folder. Generation was cancelled to avoid a partial result."))?;
-    let config=full_config(v,&name);
-    save_record(&name,json!({"format":1,"prefix":prefix,"feature_ids":owned,"folder_id":folder["id"],"config":config,"report":s.report}))?;
-    let last=full_config(v,&s.name);user_storage::set("last-wheel",&last.to_string())?;
+    {
+        let config=full_config(v,&name);
+        save_record(&name,json!({"format":1,"prefix":prefix,"feature_ids":owned,"folder_id":folder["id"],"config":config,"report":s.report}))?;
+        let last=full_config(v,&s.name);user_storage::set("last-wheel",&last.to_string())?;
+    }
     control::progress(1.0,"Wheel generated");Ok((name,owned.len()))
 }
 fn topology_changes(old:&Spec,new:&Spec)->Vec<&'static str>{
     let mut changes=Vec::new();
+    if old.textile!=new.textile {changes.push("geometry model (create separate variant)");}
     if old.profile!=new.profile {changes.push("bore profile");}
     if (old.hub_h>0.0)!=(new.hub_h>0.0) {changes.push("hub enabled/disabled");}
     if old.screw!=new.screw {changes.push("radial pilot enabled/disabled");}
@@ -630,7 +652,8 @@ fn update(s:&Spec,v:&Value)->Result<String,PluginError>{
     if !body_exists(&before,name){return Err(invalid("body_name","The saved wheel body no longer exists."));}
     let mut owned=rec["feature_ids"].as_array().ok_or_else(||invalid("body_name","Missing wheel feature identities."))?.clone();
     if owned.is_empty(){return Err(invalid("body_name","Missing wheel feature identities."));}
-    let old=calculate(&rec["config"])?;
+    let old_textile=rec["report"]["geometry_model"]=="textile";
+    let old=calculate_model(&rec["config"],Some(old_textile))?;
     let mut hub_ids=hub_features(&before,&owned,name)?;
     let old_on=old.hub_h>0.0; let new_on=s.hub_h>0.0;
     if old_on && hub_ids.is_empty(){return Err(invalid("hub_h","The saved hub is enabled but its feature is missing."));}
@@ -643,6 +666,7 @@ fn update(s:&Spec,v:&Value)->Result<String,PluginError>{
         let (actual,_)=generate(s,v)?;
         return Ok(actual);
     }
+    if old.textile!=s.textile {return Err(invalid("preset","Changing the wheel geometry model requires Create separate variant. The original remains unchanged."));}
     let toggle=old_on!=new_on;
     let structural=toggle||old.screw!=s.screw||old.profile!=s.profile;
     let (later,moves,motion)=if structural{structural_scope(&before,&owned,name)?}else{(Vec::new(),Vec::new(),Vec::new())};
@@ -1045,6 +1069,7 @@ fn regression_positioned(v:&Value)->Result<Value,PluginError>{
     verify_unchanged_measure(&other,&expected)?;
     Ok(json!({"passed":true,"mode":mode}))
 }
+// Reproduce one physically validated specimen; not a new sizing law.
 impl Guest for Plugin {
     fn execute(entry:String,params:String)->Result<String,PluginError>{
         let mut p:Value=serde_json::from_str(&params).map_err(|e|invalid("params",e))?;
@@ -1104,9 +1129,9 @@ fn help_text(topic:&str)->&'static str { match topic {
  "chain-oval-6.2-4.5-12"=>"Oval bead: 6.2 mm along the chain, 4.5 mm across, 12 mm pitch. Nominal cord 1.8 mm. Approximate sizing only; no CAD generation.",
  "chain-oval-6.5-5.8-13.5"=>"Oval bead: 6.5 mm along the chain, 5.8 mm across, 13.5 mm pitch. Nominal cord 2 mm. Approximate sizing only; no CAD generation.",
  "measure"=>"Measure the bead width across the chain, bead length along the chain, and cord diameter. Measure across 11 beads (10 pitch intervals) and divide the centre-to-centre distance by 10. For equal spherical beads, outside-to-outside distance minus one bead diameter gives the centre distance.",
- "diameters"=>"Wheel outside diameter is the blank diameter (also the pitch diameter in this design). The chain and guide envelope includes the beads, radial clearance and guide reserve. Use Maximum envelope when space is restricted. The guide itself is not generated.",
+ "diameters"=>"Wheel outside diameter is the blank diameter. For textile chains, the nominal arc pitch diameter and pocket center diameter are distinct from the blank diameter. The chain and guide envelope includes the beads, radial clearance and guide reserve. Use Maximum envelope when space is restricted. The guide itself is not generated.",
  "clearance"=>"Radial bead clearance is added on both sides: pocket diameter = bead diameter + 2 × clearance. Bore allowance is diametral and is added once to the shaft diameter. Test printed tolerances on your printer.",
- "groove"=>"The open cord channel is calculated from chain pitch, cord diameter and clearance. The cord follows chords, not the circular arc. Wheel thickness must exceed pocket diameter; the groove must not reach the bore.",
+ "groove"=>"The open cord channel is calculated from chain pitch, cord diameter and clearance. Standard chains use chord-based clearance; textile chains use a groove equal to cord diameter in width and depth. Wheel thickness must exceed pocket diameter; the groove must not reach the bore.",
  "hub"=>"Shaft diameter plus bore allowance defines the bore. Set hub extension to zero to omit it. The hub must surround the bore and stay inside the pocket ring. D-flat bore uses the measured across-flat span. The optional radial set-screw pilot is unthreaded and requires a tall hub.",
  "editing"=>"Select one wheel created by version 0.3 or later and choose Edit Wheel. Its saved inputs reopen; Update Wheel changes native parameters without deleting the body. Hub, shaft profile and radial pilot can be changed together. Structural edits require an uninterrupted wheel group; later independently recorded Ball Chain Lab wheels are checked for unchanged bounds and volume. Fixed single-wheel translations and fixed-axis rotations, including successive transforms, are supported experimentally. Copies, referenced or expression-driven moves and other unmanaged features still require Create separate variant. Undo and Redo affect the document, not last-used settings.",
  "motor"=>"Chain advance per revolution = pocket count × pitch. Divide by full steps per revolution and microsteps per step for nominal travel per pulse. Actual positioning depends on motor, load and missed steps.",
@@ -1140,7 +1165,7 @@ impl DialogGuest for Plugin {
                         "A new wheel will be generated. The original stays unchanged.".to_string()
                     } else {"Update this wheel in place, keeping its identity.".to_string()};
                     if v["edit_action"].as_str()!=Some("variant") {
-                        if let Ok(rec)=stored(&s.name) {if let Ok(old)=calculate(&rec["config"]) {
+                        if let Ok(rec)=stored(&s.name) {if let Ok(old)=calculate_model(&rec["config"],Some(rec["report"]["geometry_model"]=="textile")) {
                             let changes=topology_changes(&old,&s);
                             if (old.hub_h-s.hub_h).abs()>1e-8{patches.insert("hub_h".into(),json!({"hint":format!("Hub: {:.2} → {:.2} mm.",old.hub_h,s.hub_h)}));}
                             if !changes.is_empty(){

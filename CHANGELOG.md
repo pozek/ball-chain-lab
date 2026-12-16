@@ -2,6 +2,10 @@
 
 Historical entries were reconstructed from distributed source archives. Validation describes reported host runs, not CI results.
 
+## [0.5.2] — Textile chain geometry
+
+Integrate textile-cord geometry into Calculate, Create Wheel and Edit Wheel. Add the custom textile chain option, update the 4.5 × 12 mm preset and illustrated guide. Other presets retain the chord model. Existing wheels require a separate variant when changing geometry model. 55/55 host fixtures passed; physical fit reported for two reference wheels with 8 and 10 pockets. Verify other chain configurations before use.
+
 ## [0.5.1] — Illustrated quick reference (development)
 
 Restore existing topic illustrations in the native Help selector using supported image annotations. Add a guide-access topic and clearer offline/Release instructions. No new geometry, permissions or dependency changes. The host still renders read-command results as JSON; no unsupported workaround is used. Initial candidate: 51/51 host fixtures passed; native illustrations visible in the selector. Shorten topic labels and move Full user guide to the first option; final acceptance pending.

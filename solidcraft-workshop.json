@@ -3,7 +3,7 @@
   "id": "ball-chain-lab",
   "name": "Ball Chain Lab",
   "kind": "plugin",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "licence": "MIT",
   "min_app_version": "0.65.0",
   "summary": "Parametric ball-chain sprocket generator with editable geometry, custom chain dimensions, shaft profiles and hubs.",
@@ -31,7 +31,7 @@
   ],
   "files": [
     {
-      "asset": "ball-chain-lab-0.5.1.zip",
+      "asset": "ball-chain-lab-0.5.2.zip",
       "role": "package"
     },
     {
