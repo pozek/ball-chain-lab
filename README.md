@@ -11,13 +11,15 @@
 </p>
 
 
-![Preview version](https://img.shields.io/badge/preview-v0.5.1-blue) ![SolidCraft](https://img.shields.io/badge/SolidCraft-0.65.0%2B-415a77) ![Rust](https://img.shields.io/badge/Rust-WASM-b7410e) ![Host fixtures](https://img.shields.io/badge/v0.5.1-51%2F51%20passed-2e8658)
+![Version](https://img.shields.io/badge/version-v0.5.2-blue) ![SolidCraft](https://img.shields.io/badge/SolidCraft-0.65.0%2B-415a77) ![Rust](https://img.shields.io/badge/Rust-WASM-b7410e) ![Host fixtures](https://img.shields.io/badge/v0.5.2-55%2F55%20passed-2e8658)
 
 Design a sprocket around the chain you actually have and the space available. Ball Chain Lab translates bead size, pitch, clearance and mechanical fit into native, editable CAD geometry. It is an independent plugin, not an official SolidCraft product.
 
 <p align="center"><img src="ball-chain-lab/images/help-diameters.png" width="390" alt="Pitch, wheel and guide-envelope diameters"><img src="ball-chain-lab/images/help-hub.png" width="390" alt="Hub and shaft geometry"></p>
 
 ## Features
+
+- Textile-cord geometry for the 4.5 × 12 mm preset and measured custom textile chains.
 
 - Standard chain presets and custom bead dimensions; live diameter and pocket-count recommendations.
 - Spherical pockets, connecting cord groove, circular feature pattern and native timeline grouping.
@@ -42,6 +44,7 @@ In-app **Ball Chain Help** offers illustrated choices and live explanations. For
 | Version | Minimum SolidCraft | Validation |
 | --- | --- | --- |
 | v0.3.3–v0.3.5 | 0.65.0 | 22, 26 and 31 host fixtures passed respectively on the developer's Mac; manual checks reported OK |
+| v0.5.2 | 0.65.0 | 55/55 host fixtures passed; physical fit reported for reference textile wheels with 8 and 10 pockets |
 | v0.5.1 | 0.65.0 | Public preview; 51/51 host fixtures passed, GUI accepted, three STL configurations checked; physical testing pending |
 | v0.5.0 | 0.65.0 | 51/51 host fixtures passed; packaging and GUI smoke check reported OK; physical validation pending |
 | v0.4.3 | 0.65.0 | 49/49 host fixtures passed; GUI acceptance reported OK (2026-12-15) |
@@ -53,7 +56,7 @@ Earlier v0.3.0–v0.3.2 manifests require 0.64.0. Later hosts are not automatica
 
 ## Build from source
 
-Prerequisites: SolidCraft CLI 0.65.0 (for v0.5.1), Rust via rustup, `wasm-tools`, `curl` and `zip`.
+Prerequisites: SolidCraft CLI 0.65.0 (for v0.5.2), Rust via rustup, `wasm-tools`, `curl` and `zip`.
 
 ```sh
 cargo install --locked wasm-tools
@@ -66,7 +69,7 @@ From the repository root, confirm `solidcraft-cli --version`, then run:
 bash build.sh
 ```
 
-The script fetches the pinned SolidCraft v0.64.0 `craft:plugin@0.2.0` WIT contract, builds and validates the WASM component and, when SolidCraft CLI is installed, runs the host fixtures. The output is `dist/ball-chain-lab-0.5.1.zip` plus the standalone guide. **A build without the CLI is not a validated release.** Require 51 passed / 0 failed / 0 skipped for v0.5.1, followed by the GUI acceptance plan.
+The script fetches the pinned SolidCraft v0.64.0 `craft:plugin@0.2.0` WIT contract, builds and validates the WASM component and, when SolidCraft CLI is installed, runs the host fixtures. The output is `dist/ball-chain-lab-0.5.2.zip` plus the standalone guide. **A build without the CLI is not a validated release.** Require 55 passed / 0 failed / 0 skipped for v0.5.2, followed by the GUI acceptance plan.
 
 ## Documentation
 
@@ -77,7 +80,7 @@ The script fetches the pinned SolidCraft v0.64.0 `craft:plugin@0.2.0` WIT contra
 
 ## Limitations
 
-Oval beads are currently sizing-only. Threads, fasteners and guide housings are not modeled. Unknown downstream CAD features, missing or interleaved feature history and incompatible structural edits are deliberately rejected. Use a copy for experiments. Three exported STL configurations passed topology and dimensional checks. Physical fit, durability and printability remain to be validated. A successful CAD operation does not certify chain retention, strength or printability. Test the real chain and keep blind cords away from children.
+Oval beads are currently sizing-only. Threads, fasteners and guide housings are not modeled. Unknown downstream CAD features, missing or interleaved feature history and incompatible structural edits are deliberately rejected. Use a copy for experiments. Three exported STL configurations passed topology and dimensional checks. Physical fit was reported for two reference textile wheels; other configurations and durability remain to be validated. A successful CAD operation does not certify chain retention, strength or printability. Test the real chain and keep blind cords away from children.
 
 ## License
 

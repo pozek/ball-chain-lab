@@ -1,0 +1,20 @@
+{
+  "entry": "generate",
+  "params": {
+    "preset": "custom-textile",
+    "d": 4,
+    "p": 10,
+    "cord": 1.5,
+    "mode": "n",
+    "n": 10,
+    "width": 7,
+    "hub_d": 10,
+    "hub_h": 4,
+    "shaft_profile": "round"
+  },
+  "expect": {
+    "model": {
+      "body_count": 1
+    }
+  }
+}

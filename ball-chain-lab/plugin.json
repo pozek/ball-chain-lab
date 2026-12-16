@@ -1,7 +1,7 @@
 {
   "id": "ball-chain-lab",
   "name": "Ball Chain Lab",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Parametric ball-chain wheels with live sizing, native CAD geometry and editable per-wheel settings.",
   "capabilities": [
     "commands@0.2",
@@ -42,7 +42,7 @@
                 },
                 {
                   "const": "4.5-12",
-                  "title": "4.5-12"
+                  "title": "4.5 × 12 mm — textile cord"
                 },
                 {
                   "const": "oval-6.2-4.5-12",
@@ -57,10 +57,15 @@
                   "title": "Custom spherical"
                 },
                 {
+                  "const": "custom-textile",
+                  "title": "Custom — textile cord"
+                },
+                {
                   "const": "custom-oval",
                   "title": "Custom oval (calculation only)"
                 }
-              ]
+              ],
+              "description": "Choose the chain type. For measured textile chains choose Custom — textile cord. Oval chains are sizing only."
             },
             "d": {
               "type": "number",
@@ -297,7 +302,7 @@
                   "title": "Pitch diameter"
                 }
               ],
-              "description": "Envelope includes beads, radial clearance and guide reserve. Wheel outside and pitch diameters coincide in this prototype."
+              "description": "Wheel outside is the blank diameter. Textile chains use a distinct nominal arc pitch diameter. Chain + guide includes beads and reserve."
             },
             "candidate": {
               "type": "string",
@@ -346,7 +351,7 @@
                 },
                 {
                   "const": "4.5-12",
-                  "title": "4.5 × 12 mm — spherical",
+                  "title": "4.5 × 12 mm — textile cord",
                   "x-solidcraft-image": "images/4.5-12.png"
                 },
                 {
@@ -365,12 +370,17 @@
                   "x-solidcraft-image": "images/custom.png"
                 },
                 {
+                  "const": "custom-textile",
+                  "title": "Custom — textile cord",
+                  "x-solidcraft-image": "images/custom.png"
+                },
+                {
                   "const": "custom-oval",
                   "title": "Custom — oval (sizing only)",
                   "x-solidcraft-image": "images/custom-oval.png"
                 }
               ],
-              "description": "Choose a nominal chain or Custom to enter your own measurements. Oval chains are sizing-only.",
+              "description": "Choose the chain type. For measured textile chains choose Custom — textile cord. Oval chains are sizing only.",
               "x-solidcraft-section": "01 · Chain"
             },
             "d": {
@@ -384,7 +394,8 @@
                 "field": "preset",
                 "in": [
                   "custom",
-                  "custom-oval"
+                  "custom-oval",
+                  "custom-textile"
                 ]
               },
               "description": "Measure across the chain."
@@ -413,7 +424,8 @@
                 "field": "preset",
                 "in": [
                   "custom",
-                  "custom-oval"
+                  "custom-oval",
+                  "custom-textile"
                 ]
               },
               "description": "Centre-to-centre distance between adjacent beads."
@@ -429,7 +441,8 @@
                 "field": "preset",
                 "in": [
                   "custom",
-                  "custom-oval"
+                  "custom-oval",
+                  "custom-textile"
                 ]
               },
               "description": "Diameter of the connector or cord."
@@ -473,7 +486,7 @@
                 "field": "mode",
                 "eq": "d"
               },
-              "description": "Chain + guide includes beads and clearance. Wheel outside and pitch are the CAD blank diameter."
+              "description": "Wheel outside is the blank diameter. Textile chains use a distinct nominal arc pitch diameter. Chain + guide includes beads and reserve."
             },
             "rule": {
               "type": "string",
@@ -793,7 +806,7 @@
                 },
                 {
                   "const": "4.5-12",
-                  "title": "4.5 × 12 mm — spherical",
+                  "title": "4.5 × 12 mm — textile cord",
                   "x-solidcraft-image": "images/4.5-12.png"
                 },
                 {
@@ -812,12 +825,17 @@
                   "x-solidcraft-image": "images/custom.png"
                 },
                 {
+                  "const": "custom-textile",
+                  "title": "Custom — textile cord",
+                  "x-solidcraft-image": "images/custom.png"
+                },
+                {
                   "const": "custom-oval",
                   "title": "Custom — oval (sizing only)",
                   "x-solidcraft-image": "images/custom-oval.png"
                 }
               ],
-              "description": "Choose a nominal chain or Custom to enter your own measurements. Oval chains are sizing-only.",
+              "description": "Choose the chain type. For measured textile chains choose Custom — textile cord. Oval chains are sizing only.",
               "x-solidcraft-section": "01 · Chain"
             },
             "d": {
@@ -831,7 +849,8 @@
                 "field": "preset",
                 "in": [
                   "custom",
-                  "custom-oval"
+                  "custom-oval",
+                  "custom-textile"
                 ]
               },
               "description": "Measure across the chain."
@@ -860,7 +879,8 @@
                 "field": "preset",
                 "in": [
                   "custom",
-                  "custom-oval"
+                  "custom-oval",
+                  "custom-textile"
                 ]
               },
               "description": "Centre-to-centre distance between adjacent beads."
@@ -876,7 +896,8 @@
                 "field": "preset",
                 "in": [
                   "custom",
-                  "custom-oval"
+                  "custom-oval",
+                  "custom-textile"
                 ]
               },
               "description": "Diameter of the connector or cord."
@@ -920,7 +941,7 @@
                 "field": "mode",
                 "eq": "d"
               },
-              "description": "Chain + guide includes beads and clearance. Wheel outside and pitch are the CAD blank diameter."
+              "description": "Wheel outside is the blank diameter. Textile chains use a distinct nominal arc pitch diameter. Chain + guide includes beads and reserve."
             },
             "rule": {
               "type": "string",
